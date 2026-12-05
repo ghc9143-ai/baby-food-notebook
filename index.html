@@ -3,11 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>우리 아기 이유식 수첩</title>
+<title>오늘맘마 · 이유식 수첩</title>
 <meta name="theme-color" content="#FBF8F3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="이유식 수첩">
+<meta name="apple-mobile-web-app-title" content="오늘맘마">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&text=%EC%98%A4%EB%8A%98%EB%A7%98%EB%A7%88&display=swap">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -29,6 +32,8 @@
     --danger-soft: #FBE9EB;
     --shadow: 0 2px 10px rgba(44, 37, 32, 0.05);
     --radius: 16px;
+    --orange-soft: #FFF0E2;
+    --orange-ink: #D9691E;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -47,6 +52,8 @@
       --danger: #EC6B75;
       --danger-soft: #3B1E22;
       --shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+      --orange-soft: #3A2919;
+      --orange-ink: #F2A15E;
     }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -626,7 +633,12 @@
   .need-ok { color: var(--sage); font-weight: 700; }
   .need-short { color: var(--danger); font-weight: 700; }
   .shop-disclosure { font-size: 0.68rem; color: var(--text-muted); margin: 4px 2px 0; line-height: 1.35; }
-  .shop-search { margin: -4px 0 12px; }
+  .shop-search { margin: -4px 0 12px; padding: 9px 10px 7px; border-radius: var(--radius); background: var(--orange-soft); }
+  .shop-search-label { font-size: 0.8rem; font-weight: 700; color: var(--orange-ink); margin: 0 2px 6px; }
+  .brand-badge { background: #FDBD9B !important; overflow: hidden; }
+  .brand h1.logo { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 1.6rem; letter-spacing: 0.02em; line-height: 1.1; }
+  .logo-a { color: var(--accent); }
+  .logo-b { color: var(--orange-ink); display: inline-block; transform: rotate(-3deg) translateY(-1px); margin-left: 1px; }
   #shopSearch iframe { width: 100%; border: 0; display: block; }
   .shop-strip { margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
   .shop-strip-head { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; }
@@ -642,14 +654,9 @@
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <div class="brand-badge" aria-hidden="true">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-          <path d="M14.5 3.5c2.2 0 4 1.8 4 4 0 2.5-2.1 4.8-4.5 5.2l-6.8 6.8a1.6 1.6 0 0 1-2.3-2.3l6.8-6.8c.4-2.4 2.7-4.5 5.2-4.5Z" fill="#E07A5F"/>
-          <circle cx="15" cy="7" r="1.5" fill="#FBF8F3"/>
-        </svg>
-      </div>
+      <div class="brand-badge" aria-hidden="true"><img src="data:image/jpeg;base64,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" alt="" width="42" height="42" style="display:block;width:100%;height:100%;object-fit:cover;"></div>
       <div>
-        <h1 id="hdrTitle">우리 아기 이유식 수첩</h1>
+        <h1 id="hdrTitle" class="logo"><span class="logo-a">오늘</span><span class="logo-b">맘마</span></h1>
         <p id="hdrSub">아기 설정에서 생일을 등록하면 월령에 맞춰 추천해요</p>
       </div>
     </div>
@@ -658,6 +665,7 @@
 
   <!-- 쿠팡 검색창 (모든 탭 위): SHOP.searchWidget이 있을 때만 보여요 -->
   <div id="shopSearchBox" class="shop-search" style="display:none;">
+    <div class="shop-search-label">🥕 식재료, 쿠팡에서 바로 담기</div>
     <div id="shopSearch"></div>
     <p class="shop-disclosure">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
   </div>
@@ -925,7 +933,7 @@
   </div>
 
   <footer class="app-footer">
-    이 수첩은 이유식 기록을 돕는 참고용 도구이며, 의료 조언을 대신하지 않아요.<br>
+    오늘맘마는 이유식 기록을 돕는 참고용 도구이며, 의료 조언을 대신하지 않아요.<br>
     <button type="button" id="btnOpenNotice">이용 안내 · 주의사항 보기</button>
   </footer>
 </div>
@@ -1039,7 +1047,7 @@
       <button class="btn-soft" style="width:100%; margin-top:6px;" id="btnInstall">홈 화면에 추가하기</button>
     </div>
     <div class="backup-box">
-      <p style="margin:0;">이 수첩은 참고용 도구이며 의료 조언을 대신하지 않아요. <a href="#" id="linkNoticeFromProfile" style="color:var(--accent);">이용 안내 · 주의사항</a></p>
+      <p style="margin:0;">오늘맘마는 참고용 도구이며 의료 조언을 대신하지 않아요. <a href="#" id="linkNoticeFromProfile" style="color:var(--accent);">이용 안내 · 주의사항</a></p>
     </div>
   </div>
 </div>
@@ -1191,10 +1199,9 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
 
   function renderHeader() {
     const prof = getProfile();
-    document.getElementById('hdrTitle').textContent = `${prof.name} 이유식 수첩`;
     const info = calcMonths(prof.birthDate);
     if (info) {
-      document.getElementById('hdrSub').textContent = `생후 ${info.days}일 (${info.months}개월) · ${info.stage} 이유식`;
+      document.getElementById('hdrSub').textContent = `${prof.name || '우리 아기'} · 생후 ${info.days}일 (${info.months}개월) · ${info.stage} 이유식`;
       document.getElementById('stageHint').textContent = `${info.stage} 권장`;
     } else {
       document.getElementById('hdrSub').textContent = '아기 설정에서 생일을 등록하면 월령에 맞춰 추천해요';
@@ -2544,7 +2551,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     appKeys().filter(k => k !== 'last_backup_at').forEach(k => { data[k] = localStorage.getItem(k); });
     const payload = { app: BACKUP_APP, version: 1, exportedAt: new Date().toISOString(), data };
     const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-    const name = `이유식수첩-백업-${todayStr(0)}.json`;
+    const name = `오늘맘마-백업-${todayStr(0)}.json`;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = name;
@@ -2557,9 +2564,9 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
 
   function importBackup(text) {
     let payload;
-    try { payload = JSON.parse(text); } catch { showToast('백업 파일을 읽을 수 없어요. 이 수첩에서 저장한 .json 파일인지 확인해 주세요.', true, 5000); return; }
+    try { payload = JSON.parse(text); } catch { showToast('백업 파일을 읽을 수 없어요. 오늘맘마(이유식 수첩)에서 저장한 .json 파일인지 확인해 주세요.', true, 5000); return; }
     if (!payload || payload.app !== BACKUP_APP || typeof payload.data !== 'object' || !payload.data) {
-      showToast('이 수첩의 백업 파일이 아니에요.', true, 5000); return;
+      showToast('오늘맘마의 백업 파일이 아니에요.', true, 5000); return;
     }
     const entries = Object.entries(payload.data).filter(([k, v]) => isAppKey(k) && typeof v === 'string');
     const logDays = entries.filter(([k]) => k.startsWith('log_')).length;
