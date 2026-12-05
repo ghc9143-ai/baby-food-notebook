@@ -366,6 +366,7 @@
     margin-right: 5px;
   }
   .tag-meal { background: var(--surface-2); color: var(--text); }
+  .recipe-tag { white-space: nowrap; flex-shrink: 0; font-size: 0.66rem; padding: 2px 6px; margin-right: 0; letter-spacing: -0.01em; }
   .tag-ok { background: var(--sage-soft); color: var(--sage); }
   .tag-warn { background: var(--amber-soft); color: var(--amber); }
   .tag-bad { background: var(--danger-soft); color: var(--danger); }
@@ -635,7 +636,7 @@
   .shop-disclosure { font-size: 0.68rem; color: var(--text-muted); margin: 4px 2px 0; line-height: 1.35; }
   .shop-search { margin: -4px 0 12px; padding: 10px 12px 8px; border-radius: var(--radius); background: var(--surface); border: 1.5px solid var(--orange-ink); box-shadow: var(--shadow); }
   .shop-search-label { font-size: 0.92rem; font-weight: 800; color: var(--text); margin: 0 2px 7px; }
-  .brand-badge { background: #FDBD9B !important; overflow: hidden; }
+  .brand-badge { background: #FDBD9B !important; overflow: hidden; width: 58px !important; height: 58px !important; border-radius: 18px !important; }
   .brand h1.logo { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 1.6rem; letter-spacing: 0.02em; line-height: 1.1; }
   .logo-a { color: var(--accent); }
   .logo-b { color: var(--orange-ink); display: inline-block; transform: rotate(-3deg) translateY(-1px); margin-left: 1px; }
@@ -654,7 +655,7 @@
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <div class="brand-badge" aria-hidden="true"><img src="data:image/jpeg;base64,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" alt="" width="42" height="42" style="display:block;width:100%;height:100%;object-fit:cover;"></div>
+      <div class="brand-badge" aria-hidden="true"><img src="data:image/jpeg;base64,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" alt="" width="58" height="58" style="display:block;width:100%;height:100%;object-fit:cover;"></div>
       <div>
         <h1 id="hdrTitle" class="logo"><span class="logo-a">오늘</span><span class="logo-b">맘마</span></h1>
         <p id="hdrSub">아기 정보를 입력해 주세요</p>
@@ -1029,6 +1030,11 @@
       <button class="btn-soft" style="flex:1;" id="btnCloseProf">닫기</button>
       <button class="btn-primary" style="flex:1;" id="btnSaveProf">저장</button>
     </div>
+    <div class="backup-box" id="installBox">
+      <h4>📱 홈 화면에 설치</h4>
+      <p id="installText">홈 화면에 아이콘을 만들어 앱처럼 열 수 있어요.</p>
+      <button class="btn-soft" style="width:100%; margin-top:6px;" id="btnInstall">홈 화면에 추가하기</button>
+    </div>
     <div class="backup-box">
       <h4>💾 기록 백업 · 불러오기</h4>
       <p>기록은 이 브라우저 안에만 저장돼요. 브라우저 기록을 지우거나 폰을 바꾸면 사라지니, 가끔 백업 파일을 저장해 두세요. 식단·사진, 재고, 알레르기, 물양 설정, 아기 정보가 모두 들어가요.</p>
@@ -1040,11 +1046,6 @@
         <button class="btn-primary" style="flex:1;" id="btnBackupExport">⬇️ 백업 파일 저장</button>
       </div>
       <input type="file" id="backupFile" accept=".json,application/json" style="display:none;">
-    </div>
-    <div class="backup-box" id="installBox">
-      <h4>📱 홈 화면에 설치</h4>
-      <p id="installText">홈 화면에 아이콘을 만들어 앱처럼 열 수 있어요.</p>
-      <button class="btn-soft" style="width:100%; margin-top:6px;" id="btnInstall">홈 화면에 추가하기</button>
     </div>
     <div class="backup-box">
       <p style="margin:0;">오늘맘마는 참고용 도구이며 의료 조언을 대신하지 않아요. <a href="#" id="linkNoticeFromProfile" style="color:var(--accent);">이용 안내 · 주의사항</a></p>
@@ -2063,7 +2064,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
         <div>
           <div class="recipe-head">
             <h3 style="color:var(--text); text-decoration:underline; text-decoration-color:var(--border); text-underline-offset:3px;">${r.title}</h3>
-            <span class="tag tag-meal">${r.stage}${r.age ? ' · ' + r.age : ''} · ${r.time}</span>
+            <span class="tag tag-meal recipe-tag">${r.stage}${r.age ? ' · ' + r.age : ''} · ${r.time}</span>
           </div>
           <div class="sub" style="margin-bottom:4px;">${r.ing}</div>
           <div style="font-size:0.76rem; color:var(--accent); font-weight:600;">눌러서 손질·조리 순서 보기 ›</div>
@@ -2787,27 +2788,24 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
   let installEvt = null;
   const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const INSTALL_HELP = '<br>버튼이 안 되면 이렇게 해 주세요.<br>· 아이폰: 사파리 아래쪽 <b>공유 버튼</b> → <b>홈 화면에 추가</b><br>· 안드로이드: 브라우저 메뉴(⋮) → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>';
   function syncInstallBox() {
     const t = document.getElementById('installText');
     const b = document.getElementById('btnInstall');
     b.style.display = 'none';
     if (isStandalone()) { t.textContent = '지금 홈 화면 앱으로 열려 있어요.'; return; }
     if (location.protocol === 'file:') { t.textContent = '홈 화면 설치는 인터넷 주소(https://…)로 열었을 때 할 수 있어요.'; return; }
-    if (isIOS) {
-      t.innerHTML = '사파리 아래쪽 <b>공유 버튼</b> → <b>홈 화면에 추가</b>를 누르세요.<br>아이폰은 홈 화면 앱과 사파리가 기록을 따로 저장해요. 사파리에서 쓰던 기록은 여기서 <b>백업 파일 저장</b> 후, 홈 화면 앱에서 <b>백업 불러오기</b>로 옮겨 주세요.';
-      return;
-    }
-    if (installEvt) {
-      t.textContent = '버튼을 누르면 홈 화면에 아이콘이 생겨요. 지금까지의 기록도 그대로 보여요.';
-      b.style.display = 'block';
-    } else {
-      t.textContent = '브라우저 메뉴(⋮)에서 "홈 화면에 추가" 또는 "앱 설치"를 눌러 주세요.';
-    }
+    b.style.display = 'block';
+    t.innerHTML = '아기 정보를 저장하고 아래 <b>홈 화면에 추가하기</b>를 눌러 주세요.' + INSTALL_HELP
+      + (isIOS ? '<br>아이폰은 홈 화면 앱과 사파리가 기록을 따로 저장해요. 사파리에서 쓰던 기록은 <b>백업 파일 저장</b> 후, 홈 화면 앱에서 <b>백업 불러오기</b>로 옮겨 주세요.' : '');
   }
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; syncInstallBox(); });
   window.addEventListener('appinstalled', () => { installEvt = null; showToast('홈 화면에 설치했어요.'); syncInstallBox(); });
   document.getElementById('btnInstall').addEventListener('click', () => {
-    if (!installEvt) return;
+    if (!installEvt) {
+      showToast(isIOS ? '사파리 아래쪽 공유 버튼 → "홈 화면에 추가"를 눌러 주세요.' : '브라우저 메뉴(⋮) → "홈 화면에 추가" 또는 "앱 설치"를 눌러 주세요.', false, 5000);
+      return;
+    }
     installEvt.prompt();
     installEvt.userChoice.finally(() => { installEvt = null; syncInstallBox(); });
   });
