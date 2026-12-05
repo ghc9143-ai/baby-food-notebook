@@ -110,7 +110,7 @@
   /* Tabs */
   .tabs {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 3px;
     background: var(--surface-2);
     padding: 4px;
@@ -625,22 +625,16 @@
   .need-row:last-child { border-bottom: none; }
   .need-ok { color: var(--sage); font-weight: 700; }
   .need-short { color: var(--danger); font-weight: 700; }
-  /* 리포트 */
-  .rpt-chart { width: 100%; height: auto; display: block; }
-  .rpt-chart .bar { fill: var(--accent); }
-  .rpt-chart .bar.sel { stroke: var(--text); stroke-width: 2; }
-  .rpt-chart .hit { fill: transparent; cursor: pointer; }
-  .rpt-chart .axis { stroke: var(--border); stroke-width: 1; }
-  .rpt-chart .avg { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
-  .rpt-chart text { fill: var(--text-muted); font-size: 10px; font-family: inherit; }
-  .rpt-tip { min-height: 2.6em; font-size: 0.84rem; margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
-  .rpt-stats { display: flex; gap: 8px; margin: 4px 0 10px; }
-  .rpt-stat { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
-  .rpt-stat b { display: block; font-size: 1.15rem; }
-  .rpt-stat span { font-size: 0.74rem; color: var(--text-muted); }
-  .ing-count { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); font-size: 0.8rem; margin: 0 5px 6px 0; }
-  .ing-count b { color: var(--accent); }
-  .ing-count.new { border-color: var(--sage); background: var(--sage-soft); }
+  .shop-disclosure { font-size: 0.68rem; color: var(--text-muted); margin: 4px 2px 0; line-height: 1.35; }
+  .shop-search { margin: -4px 0 12px; }
+  #shopSearch iframe { width: 100%; border: 0; display: block; }
+  .shop-strip { margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .shop-strip-head { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; }
+  .shop-row { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+  .shop-item { flex: 0 0 76px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: var(--text); font-size: 0.7rem; line-height: 1.25; }
+  .shop-item img { width: 76px; height: 76px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); background: #fff; }
+  .shop-banner { flex: 0 0 120px; width: 120px; height: 240px; border: 0; border-radius: 10px; scroll-snap-align: start; }
+  .shop-item span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .app-toast.danger { background: var(--danger); color: #fff; }
 </style>
 </head>
@@ -662,12 +656,17 @@
     <button class="pill-btn" id="btnProfile">아기 설정</button>
   </header>
 
+  <!-- 쿠팡 검색창 (모든 탭 위): SHOP.searchWidget이 있을 때만 보여요 -->
+  <div id="shopSearchBox" class="shop-search" style="display:none;">
+    <div id="shopSearch"></div>
+    <p class="shop-disclosure">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+  </div>
+
   <nav class="tabs" role="tablist">
     <button class="tab active" data-tab="log">식단·달력</button>
     <button class="tab" data-tab="recipes">레시피</button>
     <button class="tab" data-tab="inv">재고관리</button>
     <button class="tab" data-tab="ing">알레르기</button>
-    <button class="tab" data-tab="report">리포트</button>
     <button class="tab" data-tab="calc">물양계산</button>
   </nav>
 
@@ -772,26 +771,6 @@
         <button class="btn-primary" id="btnAddLog" style="flex:1.4;">이 날짜에 저장</button>
       </div>
       <div class="link-result" id="linkResult"></div>
-    </div>
-  </section>
-
-  <!-- 리포트: 먹은 양 · 먹은 재료 -->
-  <section class="panel" id="panel-report">
-    <div class="chip-row" id="rptRange">
-      <button class="chip active" data-days="7">최근 7일</button>
-      <button class="chip" data-days="30">최근 30일</button>
-    </div>
-    <div class="card">
-      <div class="card-title"><span>📈 하루에 먹은 양</span><span class="sub" id="rptRangeLabel"></span></div>
-      <div class="rpt-stats" id="rptStats"></div>
-      <div id="rptChartWrap"></div>
-      <div class="rpt-tip" id="rptTip">막대를 누르면 그날 먹은 메뉴를 보여 줘요.</div>
-      <p class="sub" style="margin:8px 0 0;">먹은 양 칸에 숫자(g)로 적은 기록만 더해요. "완식"처럼 글로만 적은 기록은 끼니 수에만 들어가요.</p>
-    </div>
-    <div class="card">
-      <div class="card-title"><span>🥕 먹은 재료</span><span class="sub" id="rptIngCount"></span></div>
-      <div id="rptIngs"></div>
-      <p class="sub" style="margin:8px 0 0;">재료마다 먹은 날 수예요. 초록 테두리는 이 기간에 처음 먹은 재료예요.</p>
     </div>
   </section>
 
@@ -937,6 +916,13 @@
 
     <div class="ing-grid" id="ingGrid"></div>
   </section>
+
+  <!-- 쿠팡 파트너스 추천 용품 (모든 탭 아래): SHOP.items가 있을 때만 보여요 -->
+  <div id="shopItems" class="shop-strip" style="display:none;">
+    <div class="shop-strip-head"><span>🛒 이유식 용품 추천</span></div>
+    <div class="shop-row" id="shopGrid"></div>
+    <p class="shop-disclosure">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+  </div>
 
   <footer class="app-footer">
     이 수첩은 이유식 기록을 돕는 참고용 도구이며, 의료 조언을 대신하지 않아요.<br>
@@ -1223,7 +1209,6 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
-      if (btn.dataset.tab === 'report' && typeof renderReport === 'function') renderReport();
     });
   });
 
@@ -2757,113 +2742,35 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       }).join('');
   }
 
-  // ===== 리포트: 먹은 양 · 먹은 재료 =====
-  let rptDays = 7;
-  let rptSel = null;
-  function mealIngs(e) { return Array.isArray(e.ings) ? e.ings : detectIngredients(e.name || ''); }
-  function firstEatenDates() {
-    const first = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k || !/^log_\d{4}-\d{2}-\d{2}$/.test(k)) continue;
-      const day = k.slice(4);
-      getLogs(day).forEach(e => mealIngs(e).forEach(id => { if (!first[id] || day < first[id]) first[id] = day; }));
-    }
-    return first;
-  }
-  function barPath(x, y, w, h) {
-    const r = Math.min(4, h, w / 2);
-    const b = y + h;
-    return `M${x},${b}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${b}Z`;
-  }
-  function showRptTip(item) {
-    const tip = document.getElementById('rptTip');
-    if (!item) { tip.textContent = '막대를 누르면 그날 먹은 메뉴를 보여 줘요.'; return; }
-    const head = `<b>${formatDateKo(item.d)}</b>${item.g > 0 ? ` · 총 ${item.g}g` : ''}`;
-    tip.innerHTML = head + '<br>' + (item.logs.length
-      ? item.logs.map(l => `${escapeHtml(l.slot)} ${escapeHtml(l.name)}${l.amount ? ' · ' + escapeHtml(l.amount) : ''}`).join('<br>')
-      : '기록 없음');
-  }
-  function renderReport() {
-    const days = [...Array(rptDays)].map((_, i) => todayStr(i - rptDays + 1));
-    const data = days.map(d => { const logs = getLogs(d); return { d, logs, g: sumMealGrams(logs) }; });
-    const gDays = data.filter(x => x.g > 0);
-    const meals = data.reduce((n, x) => n + x.logs.length, 0);
-    const avg = gDays.length ? Math.round(gDays.reduce((s, x) => s + x.g, 0) / gDays.length) : 0;
-    const maxG = Math.max(0, ...data.map(x => x.g));
-    document.getElementById('rptRangeLabel').textContent = `${shortDate(days[0])} ~ ${shortDate(days[days.length - 1])}`;
-    document.getElementById('rptStats').innerHTML = `
-      <div class="rpt-stat"><b>${avg ? avg + 'g' : '-'}</b><span>하루 평균${gDays.length ? ` (${gDays.length}일 기준)` : ''}</span></div>
-      <div class="rpt-stat"><b>${maxG ? maxG + 'g' : '-'}</b><span>가장 많이 먹은 날</span></div>
-      <div class="rpt-stat"><b>${meals}끼</b><span>기록한 끼니</span></div>`;
-
-    const W = 360, H = 160, padT = 16, padB = 20, padX = 6;
-    const plotH = H - padT - padB;
-    const top = maxG > 0 ? maxG * 1.12 : 100;
-    const slot = (W - padX * 2) / rptDays;
-    const bw = Math.min(26, slot * 0.62);
-    const yOf = v => padT + plotH - (v / top) * plotH;
-    let svg = `<svg class="rpt-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${rptDays}일 하루 먹은 양 막대그래프, 하루 평균 ${avg}그램">`;
-    svg += `<line class="axis" x1="${padX}" x2="${W - padX}" y1="${padT + plotH}" y2="${padT + plotH}"/>`;
-    data.forEach((x, i) => {
-      const cx = padX + slot * i + slot / 2;
-      if (x.g > 0) {
-        const h = Math.max(2, (x.g / top) * plotH);
-        svg += `<path class="bar${rptSel === x.d ? ' sel' : ''}" d="${barPath(cx - bw / 2, padT + plotH - h, bw, h)}"/>`;
-        if (rptDays <= 7) svg += `<text x="${cx}" y="${padT + plotH - h - 4}" text-anchor="middle">${x.g}</text>`;
-      }
-      const showLabel = rptDays <= 7 || (rptDays - 1 - i) % 5 === 0;
-      if (showLabel) svg += `<text x="${cx}" y="${H - 5}" text-anchor="middle">${i === rptDays - 1 ? '오늘' : shortDate(x.d)}</text>`;
-      svg += `<rect class="hit" data-i="${i}" x="${cx - slot / 2}" y="0" width="${slot}" height="${H}"><title>${shortDate(x.d)} ${x.g}g</title></rect>`;
+  // ===== 쿠팡 파트너스 =====
+  // searchWidget: 쿠팡 파트너스 > 검색 위젯에서 받은 코드
+  // items: { name, img, url } — url은 파트너스에서 만든 상품 링크(link.coupang.com/…)
+  const SHOP = {
+    searchWidget: '<iframe src="https://coupa.ng/crFi13" width="100%" height="36" frameborder="0" scrolling="no" referrerpolicy="unsafe-url"></iframe>',
+    items: [],
+    // 쿠팡 파트너스 상품 배너(iframe 120x240) 주소
+    banners: ['https://coupa.ng/crFjbE', 'https://coupa.ng/crFjdL', 'https://coupa.ng/crFjeI', 'https://coupa.ng/crFjfp', 'https://coupa.ng/crFjgp', 'https://coupa.ng/crFjgP']
+  };
+  function renderShop() {
+    const items = SHOP.items.filter(it => it && it.url && /^https:\/\//.test(it.url));
+    const banners = (SHOP.banners || []).filter(u => /^https:\/\/coupa\.ng\//.test(u));
+    document.getElementById('shopItems').style.display = (items.length || banners.length) ? 'block' : 'none';
+    document.getElementById('shopSearchBox').style.display = SHOP.searchWidget ? 'block' : 'none';
+    const search = document.getElementById('shopSearch');
+    search.innerHTML = SHOP.searchWidget || '';
+    search.querySelectorAll('script').forEach(old => {
+      const sc = document.createElement('script');
+      [...old.attributes].forEach(a => sc.setAttribute(a.name, a.value));
+      sc.textContent = old.textContent;
+      old.replaceWith(sc);
     });
-    if (avg) {
-      const y = yOf(avg);
-      svg += `<line class="avg" x1="${padX}" x2="${W - padX}" y1="${y}" y2="${y}"/><text x="${padX + 2}" y="${y - 4}" text-anchor="start">평균 ${avg}g</text>`;
-    }
-    svg += '</svg>';
-    const wrap = document.getElementById('rptChartWrap');
-    wrap.innerHTML = gDays.length || meals ? svg : '<p class="sub" style="margin:8px 0;">이 기간에 기록한 식단이 없어요.</p>';
-    wrap.querySelectorAll('.hit').forEach(el => {
-      const item = data[Number(el.dataset.i)];
-      const pick = () => { rptSel = item.d; wrap.querySelectorAll('.bar').forEach(b => b.classList.remove('sel')); renderReportSelOnly(item); };
-      el.addEventListener('click', pick);
-      el.addEventListener('mouseenter', () => showRptTip(item));
-    });
-    const selItem = data.find(x => x.d === rptSel);
-    showRptTip(selItem || null);
-
-    // 먹은 재료: 재료마다 먹은 날 수
-    const cnt = {};
-    data.forEach(x => {
-      const set = new Set();
-      x.logs.forEach(e => mealIngs(e).forEach(id => set.add(id)));
-      set.forEach(id => { cnt[id] = (cnt[id] || 0) + 1; });
-    });
-    const first = firstEatenDates();
-    const ids = Object.keys(cnt).filter(id => ingById(id)).sort((a, b) => cnt[b] - cnt[a] || shortIngName(ingById(a)).localeCompare(shortIngName(ingById(b)), 'ko'));
-    const newCount = ids.filter(id => first[id] >= days[0]).length;
-    document.getElementById('rptIngCount').textContent = ids.length ? `${ids.length}가지${newCount ? ` · 처음 ${newCount}가지` : ''}` : '';
-    document.getElementById('rptIngs').innerHTML = ids.length
-      ? ids.map(id => {
-        const it = ingById(id);
-        const isNew = first[id] >= days[0];
-        return `<span class="ing-count${isNew ? ' new' : ''}" title="${isNew ? '처음 먹은 날 ' + shortDate(first[id]) : ''}">${escapeHtml((it.emoji || '🥗') + ' ' + shortIngName(it))} <b>${cnt[id]}일</b></span>`;
-      }).join('')
-      : '<p class="sub" style="margin:4px 0;">이 기간에 재료가 연결된 기록이 없어요.</p>';
+    document.getElementById('shopGrid').innerHTML = items.map(it => `
+      <a class="shop-item" href="${escapeHtml(it.url)}" target="_blank" rel="noopener sponsored nofollow">
+        ${it.img ? `<img src="${escapeHtml(it.img)}" alt="${escapeHtml(it.name || '')}" loading="lazy" referrerpolicy="unsafe-url">` : ''}
+        <span>${escapeHtml(it.name || '')}</span>
+      </a>`).join('') + banners.map(u => `<iframe class="shop-banner" src="${escapeHtml(u)}" width="120" height="240" frameborder="0" scrolling="no" referrerpolicy="unsafe-url" loading="lazy" title="쿠팡 추천 상품"></iframe>`).join('');
   }
-  function renderReportSelOnly(item) {
-    renderReport();
-    showRptTip(item);
-  }
-  document.querySelectorAll('#rptRange .chip').forEach(c => {
-    c.addEventListener('click', () => {
-      document.querySelectorAll('#rptRange .chip').forEach(x => x.classList.remove('active'));
-      c.classList.add('active');
-      rptDays = Number(c.dataset.days);
-      rptSel = null;
-      renderReport();
-    });
-  });
+  renderShop();
 
   // ===== 홈 화면 설치 (PWA) =====
   let installEvt = null;
