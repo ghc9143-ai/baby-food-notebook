@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>우리 아기 이유식 수첩</title>
+<meta name="theme-color" content="#FBF8F3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="이유식 수첩">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
   :root {
     --bg: #FBF8F3;
@@ -103,7 +110,7 @@
   /* Tabs */
   .tabs {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 3px;
     background: var(--surface-2);
     padding: 4px;
@@ -607,6 +614,33 @@
     transition: opacity .2s, transform .2s; z-index: 100;
   }
   .app-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  /* 식단 계획 */
+  .cal-mini.plan { opacity: 0.75; font-style: italic; }
+  .plan-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 8px; margin-bottom: 8px; border: 1px dashed var(--border); border-radius: 12px; background: var(--bg); }
+  .tag-plan { background: var(--sage-soft); color: var(--sage); }
+  .week-row { display: flex; gap: 8px; font-size: 0.84rem; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .week-row:last-child { border-bottom: none; }
+  .week-day { flex-shrink: 0; width: 64px; color: var(--text-muted); font-weight: 700; }
+  .need-row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.84rem; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .need-row:last-child { border-bottom: none; }
+  .need-ok { color: var(--sage); font-weight: 700; }
+  .need-short { color: var(--danger); font-weight: 700; }
+  /* 리포트 */
+  .rpt-chart { width: 100%; height: auto; display: block; }
+  .rpt-chart .bar { fill: var(--accent); }
+  .rpt-chart .bar.sel { stroke: var(--text); stroke-width: 2; }
+  .rpt-chart .hit { fill: transparent; cursor: pointer; }
+  .rpt-chart .axis { stroke: var(--border); stroke-width: 1; }
+  .rpt-chart .avg { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  .rpt-chart text { fill: var(--text-muted); font-size: 10px; font-family: inherit; }
+  .rpt-tip { min-height: 2.6em; font-size: 0.84rem; margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+  .rpt-stats { display: flex; gap: 8px; margin: 4px 0 10px; }
+  .rpt-stat { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+  .rpt-stat b { display: block; font-size: 1.15rem; }
+  .rpt-stat span { font-size: 0.74rem; color: var(--text-muted); }
+  .ing-count { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); font-size: 0.8rem; margin: 0 5px 6px 0; }
+  .ing-count b { color: var(--accent); }
+  .ing-count.new { border-color: var(--sage); background: var(--sage-soft); }
   .app-toast.danger { background: var(--danger); color: #fff; }
 </style>
 </head>
@@ -633,6 +667,7 @@
     <button class="tab" data-tab="recipes">레시피</button>
     <button class="tab" data-tab="inv">재고관리</button>
     <button class="tab" data-tab="ing">알레르기</button>
+    <button class="tab" data-tab="report">리포트</button>
     <button class="tab" data-tab="calc">물양계산</button>
   </nav>
 
@@ -659,7 +694,17 @@
         <span>📒 <span id="selectedDateTitle"></span> 식단</span>
         <span class="sub" id="logCount">0건</span>
       </div>
+      <div id="planList"></div>
       <div id="logList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>🗓️ <span id="weekPlanTitle">이번 주</span> 식단 계획</span>
+        <span class="sub" id="weekPlanCount"></span>
+      </div>
+      <div id="weekPlanList"></div>
+      <div id="weekNeedBox"></div>
     </div>
 
     <div class="card">
@@ -723,9 +768,30 @@
       </div>
       <div class="row-actions" style="margin-top:0;">
         <button class="btn-soft" id="btnCancelEdit" style="display:none; flex:1;">수정 취소</button>
-        <button class="btn-primary" id="btnAddLog" style="flex:2;">이 날짜에 저장</button>
+        <button class="btn-soft" id="btnAddPlan" style="flex:1;">📝 계획으로 저장</button>
+        <button class="btn-primary" id="btnAddLog" style="flex:1.4;">이 날짜에 저장</button>
       </div>
       <div class="link-result" id="linkResult"></div>
+    </div>
+  </section>
+
+  <!-- 리포트: 먹은 양 · 먹은 재료 -->
+  <section class="panel" id="panel-report">
+    <div class="chip-row" id="rptRange">
+      <button class="chip active" data-days="7">최근 7일</button>
+      <button class="chip" data-days="30">최근 30일</button>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>📈 하루에 먹은 양</span><span class="sub" id="rptRangeLabel"></span></div>
+      <div class="rpt-stats" id="rptStats"></div>
+      <div id="rptChartWrap"></div>
+      <div class="rpt-tip" id="rptTip">막대를 누르면 그날 먹은 메뉴를 보여 줘요.</div>
+      <p class="sub" style="margin:8px 0 0;">먹은 양 칸에 숫자(g)로 적은 기록만 더해요. "완식"처럼 글로만 적은 기록은 끼니 수에만 들어가요.</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🥕 먹은 재료</span><span class="sub" id="rptIngCount"></span></div>
+      <div id="rptIngs"></div>
+      <p class="sub" style="margin:8px 0 0;">재료마다 먹은 날 수예요. 초록 테두리는 이 기간에 처음 먹은 재료예요.</p>
     </div>
   </section>
 
@@ -981,6 +1047,11 @@
       </div>
       <input type="file" id="backupFile" accept=".json,application/json" style="display:none;">
     </div>
+    <div class="backup-box" id="installBox">
+      <h4>📱 홈 화면에 설치</h4>
+      <p id="installText">홈 화면에 아이콘을 만들어 앱처럼 열 수 있어요.</p>
+      <button class="btn-soft" style="width:100%; margin-top:6px;" id="btnInstall">홈 화면에 추가하기</button>
+    </div>
     <div class="backup-box">
       <p style="margin:0;">이 수첩은 참고용 도구이며 의료 조언을 대신하지 않아요. <a href="#" id="linkNoticeFromProfile" style="color:var(--accent);">이용 안내 · 주의사항</a></p>
     </div>
@@ -1152,6 +1223,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      if (btn.dataset.tab === 'report' && typeof renderReport === 'function') renderReport();
     });
   });
 
@@ -1208,11 +1280,14 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
         }).join('') + '</div>';
       }
       const totalHtml = totalGrams > 0 ? `<span class="cal-total">${totalGrams}g</span>` : '';
-      const menuLines = logs.slice(0, 2).map(l => `<span class="cal-mini">${l.photo ? '📷' : ''}${escapeHtml(l.name)}</span>`).join('');
-      const moreHtml = logs.length > 2 ? `<span class="cal-mini" style="font-weight:700;">+${logs.length - 2}건</span>` : '';
+      const plans = getPlans(ymd);
+      const lines = [...logs.map(l => `<span class="cal-mini">${l.photo ? '📷' : ''}${escapeHtml(l.name)}</span>`),
+        ...plans.map(p => `<span class="cal-mini plan">📝${escapeHtml(p.name)}</span>`)];
+      const menuLines = lines.slice(0, 2).join('');
+      const moreHtml = lines.length > 2 ? `<span class="cal-mini" style="font-weight:700;">+${lines.length - 2}건</span>` : '';
       cell.innerHTML = `<div class="cal-top"><span class="cal-num">${day}</span>${dotsHtml}</div>${totalHtml}${menuLines}${moreHtml}`;
       cell.addEventListener('click', () => {
-        if (editingLog && editingLog.date !== ymd) cancelEditLog();
+        if ((editingLog && editingLog.date !== ymd) || (pendingPlan && pendingPlan.date !== ymd)) cancelEditLog();
         selectedDate = ymd;
         renderCalendar();
         renderLogs();
@@ -1235,7 +1310,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     const now = new Date();
     calYear = now.getFullYear();
     calMonth = now.getMonth();
-    if (editingLog && editingLog.date !== todayStr(0)) cancelEditLog();
+    if ((editingLog && editingLog.date !== todayStr(0)) || (pendingPlan && pendingPlan.date !== todayStr(0))) cancelEditLog();
     selectedDate = todayStr(0);
     renderCalendar();
     renderLogs();
@@ -1263,6 +1338,8 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
   }
 
   function renderLogs() {
+    renderPlans();
+    renderWeekPlan();
     document.getElementById('selectedDateTitle').textContent = formatDateKo(selectedDate);
     const list = getLogs(selectedDate);
     const totalGrams = sumMealGrams(list);
@@ -1271,7 +1348,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       : `${list.length}건`;
     const box = document.getElementById('logList');
     if (!list.length) {
-      box.innerHTML = '<p class="sub" style="margin:6px 0;">이 날 기록된 식단이 없어요. 아래에서 추가해 보세요!</p>';
+      box.innerHTML = getPlans(selectedDate).length ? '' : '<p class="sub" style="margin:6px 0;">이 날 기록된 식단이 없어요. 아래에서 추가해 보세요!</p>';
       return;
     }
     box.innerHTML = '';
@@ -1431,6 +1508,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
   let linkEditOldKeys = new Set(); // 수정 중인 기록의 재료 (큐브 기록이 없던 예전 식단이면 자동 채우기 안 함)
   let linkCubeCredit = {};        // 수정 중인 기록이 이미 썼던 큐브 (저장 시 먼저 돌려놓음)
   let editingLog = null;          // { date, idx } 수정 중인 기록
+  let pendingPlan = null;         // { date, plan } 계획에서 불러와 먹은 기록으로 저장하려는 중
 
   function shortIngName(item) {
     return String(item.name).replace(/\(.*?\)/g, '').split('·')[0].trim() || item.name;
@@ -1786,6 +1864,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     document.getElementById('mealPhotoPreviewWrap').style.display = pendingMealPhoto ? 'flex' : 'none';
   }
   function clearMealForm() {
+    pendingPlan = null;
     document.getElementById('mealReaction').value = 'none';
     resetLinkState();
     document.getElementById('mealName').value = '';
@@ -1802,16 +1881,25 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       banner.textContent = `✏️ ${formatDateKo(editingLog.date)} 기록을 고치는 중이에요. 저장하면 알레르기 상태와 재고도 고친 내용대로 다시 맞춰요.`;
       cancel.style.display = 'block';
       btn.textContent = '수정 내용 저장';
+    } else if (pendingPlan) {
+      banner.style.display = 'block';
+      banner.textContent = `📝 ${formatDateKo(pendingPlan.date)} ${pendingPlan.plan.slot} 계획을 불러왔어요. 먹은 양과 반응을 적고 저장하면 계획이 기록으로 바뀌어요.`;
+      cancel.style.display = 'block';
+      cancel.textContent = '불러오기 취소';
+      btn.textContent = '먹은 기록으로 저장';
     } else {
       banner.style.display = 'none';
       cancel.style.display = 'none';
       btn.textContent = '이 날짜에 저장';
     }
+    if (editingLog) cancel.textContent = '수정 취소';
+    document.getElementById('btnAddPlan').style.display = (editingLog || pendingPlan) ? 'none' : 'block';
   }
   function startEditLog(date, idx) {
     const item = getLogs(date)[idx];
     if (!item) return;
     resetLinkState();
+    pendingPlan = null;
     editingLog = { date, idx };
     document.getElementById('mealSlot').value = item.slot || '아침';
     document.getElementById('mealName').value = item.name || '';
@@ -1885,6 +1973,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       }
     };
     if (!writeLog()) return;
+    if (!editCtx && pendingPlan && pendingPlan.date === logDate) removePlan(pendingPlan.date, pendingPlan.plan);
     // 2) 수정이면 예전 기록의 효과(큐브 차감·재료 상태)를 먼저 되돌리고,
     //    재고 차감 · 재료 상태를 새로 반영한 뒤, 되돌리기 정보까지 기록에 함께 저장
     if (oldEntry) undoLinks(oldEntry);
@@ -2394,7 +2483,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
   function isAppKey(k) {
     return k === 'baby_profile' || k === 'calc_prefs' || k === 'inv_items' ||
       k === 'custom_ingredients' || k === 'last_backup_at' || k === 'recipe_tool' ||
-      /^log_\d{4}-\d{2}-\d{2}$/.test(k) || /^ing_[\w-]+$/.test(k);
+      /^log_\d{4}-\d{2}-\d{2}$/.test(k) || /^plan_\d{4}-\d{2}-\d{2}$/.test(k) || /^ing_[\w-]+$/.test(k);
   }
   function appKeys() {
     const keys = [];
@@ -2489,8 +2578,9 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     }
     const entries = Object.entries(payload.data).filter(([k, v]) => isAppKey(k) && typeof v === 'string');
     const logDays = entries.filter(([k]) => k.startsWith('log_')).length;
+    const planDays = entries.filter(([k]) => k.startsWith('plan_')).length;
     const when = payload.exportedAt ? new Date(payload.exportedAt).toLocaleString('ko-KR') : '알 수 없음';
-    if (!confirm(`${when}에 만든 백업을 불러올까요?\n(식단 기록 ${logDays}일 포함)\n\n지금 이 브라우저에 있는 기록은 백업 내용으로 바뀌어요.`)) return;
+    if (!confirm(`${when}에 만든 백업을 불러올까요?\n(식단 기록 ${logDays}일${planDays ? ', 식단 계획 ' + planDays + '일' : ''} 포함)\n\n지금 이 브라우저에 있는 기록은 백업 내용으로 바뀌어요.`)) return;
 
     // Keep a snapshot so a failed restore can be rolled back.
     const snapshot = {};
@@ -2540,6 +2630,273 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     openNotice();
   });
   if (!localStorage.getItem('notice_ack')) openNotice();
+
+  // ===== 식단 미리 짜기 =====
+  function getPlans(ymd) {
+    try { return JSON.parse(localStorage.getItem('plan_' + ymd)) || []; }
+    catch { return []; }
+  }
+  function savePlans(ymd, list) {
+    if (list.length) return safeSetItem('plan_' + ymd, JSON.stringify(list));
+    localStorage.removeItem('plan_' + ymd);
+    return true;
+  }
+  function removePlan(ymd, plan) {
+    const list = getPlans(ymd);
+    const i = list.findIndex(p => p.id === plan.id);
+    if (i >= 0) { list.splice(i, 1); savePlans(ymd, list); }
+  }
+  const SLOT_ORDER = { '아침': 0, '점심': 1, '저녁': 2, '간식': 3 };
+  const bySlot = (a, b) => (SLOT_ORDER[a.slot] ?? 9) - (SLOT_ORDER[b.slot] ?? 9);
+  function ingNames(ids) { return (ids || []).map(id => ingById(id)).filter(Boolean).map(shortIngName); }
+  function ymdOf(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function dateOf(ymd) { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d); }
+  function shortDate(ymd) { const d = dateOf(ymd); return `${d.getMonth() + 1}/${d.getDate()}`; }
+  function weekDays(ymd) {
+    const base = dateOf(ymd);
+    base.setDate(base.getDate() - base.getDay());
+    return [...Array(7)].map((_, i) => { const t = new Date(base); t.setDate(base.getDate() + i); return ymdOf(t); });
+  }
+
+  function renderPlans() {
+    const box = document.getElementById('planList');
+    const plans = getPlans(selectedDate).sort(bySlot);
+    box.innerHTML = '';
+    plans.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'plan-item';
+      const names = ingNames(p.ings);
+      row.innerHTML = `
+        <div style="min-width:0; flex:1;">
+          <div style="margin-bottom:4px;"><span class="tag tag-plan">📝 계획</span> <span class="tag tag-meal">${escapeHtml(p.slot)}</span></div>
+          <div style="font-weight:700;">${escapeHtml(p.name)}</div>
+          ${names.length ? `<div class="link-note">🔗 ${names.map(escapeHtml).join(' · ')}</div>` : ''}
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px; flex-shrink:0;">
+          <button class="btn-primary plan-eat" style="padding:5px 9px; font-size:0.78rem;">먹었어요</button>
+          <button class="btn-soft plan-del" style="padding:5px 9px; font-size:0.78rem;">빼기</button>
+        </div>`;
+      row.querySelector('.plan-eat').addEventListener('click', () => startFromPlan(selectedDate, p));
+      row.querySelector('.plan-del').addEventListener('click', () => {
+        removePlan(selectedDate, p);
+        if (pendingPlan && pendingPlan.plan.id === p.id) cancelEditLog();
+        renderCalendar();
+        renderLogs();
+      });
+      box.appendChild(row);
+    });
+  }
+
+  // 계획을 한 끼 기록 칸에 불러와요. 저장하면 기록이 되고 계획은 빠져요.
+  function startFromPlan(ymd, p) {
+    editingLog = null;
+    clearMealForm();
+    pendingPlan = { date: ymd, plan: p };
+    document.getElementById('mealSlot').value = p.slot || '아침';
+    document.getElementById('mealName').value = p.name || '';
+    if (p.hint) linkHint = p.hint;
+    const ids = p.ings || [];
+    ids.forEach(id => linkManual.add(id));
+    detectIngredients(linkSourceText()).forEach(id => { if (!ids.includes(id)) linkRemoved.add(id); });
+    document.getElementById('linkResult').style.display = 'none';
+    syncEditUi();
+    renderLogs();
+    renderLinkBox();
+    document.getElementById('editBanner').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  document.getElementById('btnAddPlan').addEventListener('click', () => {
+    const name = document.getElementById('mealName').value.trim();
+    if (!name) { showToast('메뉴 이름을 쓰거나 재료를 먼저 골라 주세요.'); return; }
+    const plan = { id: 'p' + Date.now(), slot: document.getElementById('mealSlot').value, name, ings: currentLinkIngs() };
+    if (linkHint && linkHint.title === name) plan.hint = linkHint;
+    const list = getPlans(selectedDate);
+    list.push(plan);
+    if (!savePlans(selectedDate, list)) return;
+    clearMealForm();
+    syncEditUi();
+    document.getElementById('linkResult').style.display = 'none';
+    renderCalendar();
+    renderLogs();
+    renderLinkBox();
+    showToast(`${formatDateKo(selectedDate)} ${plan.slot} 계획에 넣었어요.`);
+  });
+
+  function renderWeekPlan() {
+    const days = weekDays(selectedDate);
+    const today = todayStr(0);
+    document.getElementById('weekPlanTitle').textContent = days.includes(today) ? '이번 주' : `${shortDate(days[0])}~${shortDate(days[6])}`;
+    const need = {};
+    let total = 0;
+    let html = '';
+    days.forEach(day => {
+      const plans = getPlans(day).sort(bySlot);
+      if (!plans.length) return;
+      total += plans.length;
+      const w = '일월화수목금토'[dateOf(day).getDay()];
+      html += `<div class="week-row"><span class="week-day">${shortDate(day)} (${w})</span><span style="min-width:0;">${plans.map(p => `${escapeHtml(p.slot)} · ${escapeHtml(p.name)}`).join('<br>')}</span></div>`;
+      if (day >= today) plans.forEach(p => (p.ings || []).forEach(id => { need[id] = (need[id] || 0) + 1; }));
+    });
+    document.getElementById('weekPlanCount').textContent = total ? `${total}끼` : '';
+    document.getElementById('weekPlanList').innerHTML = html
+      || '<p class="sub" style="margin:4px 0;">아직 계획이 없어요. 달력에서 날짜를 고르고, 아래 기록 칸에서 메뉴를 정한 뒤 <b>📝 계획으로 저장</b>을 누르면 돼요.</p>';
+    const needBox = document.getElementById('weekNeedBox');
+    const ids = Object.keys(need).filter(id => ingById(id));
+    if (!ids.length) { needBox.innerHTML = ''; return; }
+    const qty = freezerQtyByIng();
+    ids.sort((a, b) => ((qty[a] || 0) - need[a]) - ((qty[b] || 0) - need[b]));
+    needBox.innerHTML = '<label class="field" style="margin:12px 0 4px;">🧊 오늘부터 남은 계획에 필요한 큐브 <span class="link-note">· 한 끼에 1개로 셈해요</span></label>'
+      + ids.map(id => {
+        const it = ingById(id);
+        const have = qty[id] || 0;
+        const short = need[id] - have;
+        return `<div class="need-row"><span>${escapeHtml((it.emoji || '🥗') + ' ' + shortIngName(it))} · ${need[id]}끼</span>`
+          + `<span class="${short > 0 ? 'need-short' : 'need-ok'}">냉동실 ${have}개${short > 0 ? ` · ${short}개 더 필요` : ' · 충분해요'}</span></div>`;
+      }).join('');
+  }
+
+  // ===== 리포트: 먹은 양 · 먹은 재료 =====
+  let rptDays = 7;
+  let rptSel = null;
+  function mealIngs(e) { return Array.isArray(e.ings) ? e.ings : detectIngredients(e.name || ''); }
+  function firstEatenDates() {
+    const first = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !/^log_\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+      const day = k.slice(4);
+      getLogs(day).forEach(e => mealIngs(e).forEach(id => { if (!first[id] || day < first[id]) first[id] = day; }));
+    }
+    return first;
+  }
+  function barPath(x, y, w, h) {
+    const r = Math.min(4, h, w / 2);
+    const b = y + h;
+    return `M${x},${b}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${b}Z`;
+  }
+  function showRptTip(item) {
+    const tip = document.getElementById('rptTip');
+    if (!item) { tip.textContent = '막대를 누르면 그날 먹은 메뉴를 보여 줘요.'; return; }
+    const head = `<b>${formatDateKo(item.d)}</b>${item.g > 0 ? ` · 총 ${item.g}g` : ''}`;
+    tip.innerHTML = head + '<br>' + (item.logs.length
+      ? item.logs.map(l => `${escapeHtml(l.slot)} ${escapeHtml(l.name)}${l.amount ? ' · ' + escapeHtml(l.amount) : ''}`).join('<br>')
+      : '기록 없음');
+  }
+  function renderReport() {
+    const days = [...Array(rptDays)].map((_, i) => todayStr(i - rptDays + 1));
+    const data = days.map(d => { const logs = getLogs(d); return { d, logs, g: sumMealGrams(logs) }; });
+    const gDays = data.filter(x => x.g > 0);
+    const meals = data.reduce((n, x) => n + x.logs.length, 0);
+    const avg = gDays.length ? Math.round(gDays.reduce((s, x) => s + x.g, 0) / gDays.length) : 0;
+    const maxG = Math.max(0, ...data.map(x => x.g));
+    document.getElementById('rptRangeLabel').textContent = `${shortDate(days[0])} ~ ${shortDate(days[days.length - 1])}`;
+    document.getElementById('rptStats').innerHTML = `
+      <div class="rpt-stat"><b>${avg ? avg + 'g' : '-'}</b><span>하루 평균${gDays.length ? ` (${gDays.length}일 기준)` : ''}</span></div>
+      <div class="rpt-stat"><b>${maxG ? maxG + 'g' : '-'}</b><span>가장 많이 먹은 날</span></div>
+      <div class="rpt-stat"><b>${meals}끼</b><span>기록한 끼니</span></div>`;
+
+    const W = 360, H = 160, padT = 16, padB = 20, padX = 6;
+    const plotH = H - padT - padB;
+    const top = maxG > 0 ? maxG * 1.12 : 100;
+    const slot = (W - padX * 2) / rptDays;
+    const bw = Math.min(26, slot * 0.62);
+    const yOf = v => padT + plotH - (v / top) * plotH;
+    let svg = `<svg class="rpt-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${rptDays}일 하루 먹은 양 막대그래프, 하루 평균 ${avg}그램">`;
+    svg += `<line class="axis" x1="${padX}" x2="${W - padX}" y1="${padT + plotH}" y2="${padT + plotH}"/>`;
+    data.forEach((x, i) => {
+      const cx = padX + slot * i + slot / 2;
+      if (x.g > 0) {
+        const h = Math.max(2, (x.g / top) * plotH);
+        svg += `<path class="bar${rptSel === x.d ? ' sel' : ''}" d="${barPath(cx - bw / 2, padT + plotH - h, bw, h)}"/>`;
+        if (rptDays <= 7) svg += `<text x="${cx}" y="${padT + plotH - h - 4}" text-anchor="middle">${x.g}</text>`;
+      }
+      const showLabel = rptDays <= 7 || (rptDays - 1 - i) % 5 === 0;
+      if (showLabel) svg += `<text x="${cx}" y="${H - 5}" text-anchor="middle">${i === rptDays - 1 ? '오늘' : shortDate(x.d)}</text>`;
+      svg += `<rect class="hit" data-i="${i}" x="${cx - slot / 2}" y="0" width="${slot}" height="${H}"><title>${shortDate(x.d)} ${x.g}g</title></rect>`;
+    });
+    if (avg) {
+      const y = yOf(avg);
+      svg += `<line class="avg" x1="${padX}" x2="${W - padX}" y1="${y}" y2="${y}"/><text x="${padX + 2}" y="${y - 4}" text-anchor="start">평균 ${avg}g</text>`;
+    }
+    svg += '</svg>';
+    const wrap = document.getElementById('rptChartWrap');
+    wrap.innerHTML = gDays.length || meals ? svg : '<p class="sub" style="margin:8px 0;">이 기간에 기록한 식단이 없어요.</p>';
+    wrap.querySelectorAll('.hit').forEach(el => {
+      const item = data[Number(el.dataset.i)];
+      const pick = () => { rptSel = item.d; wrap.querySelectorAll('.bar').forEach(b => b.classList.remove('sel')); renderReportSelOnly(item); };
+      el.addEventListener('click', pick);
+      el.addEventListener('mouseenter', () => showRptTip(item));
+    });
+    const selItem = data.find(x => x.d === rptSel);
+    showRptTip(selItem || null);
+
+    // 먹은 재료: 재료마다 먹은 날 수
+    const cnt = {};
+    data.forEach(x => {
+      const set = new Set();
+      x.logs.forEach(e => mealIngs(e).forEach(id => set.add(id)));
+      set.forEach(id => { cnt[id] = (cnt[id] || 0) + 1; });
+    });
+    const first = firstEatenDates();
+    const ids = Object.keys(cnt).filter(id => ingById(id)).sort((a, b) => cnt[b] - cnt[a] || shortIngName(ingById(a)).localeCompare(shortIngName(ingById(b)), 'ko'));
+    const newCount = ids.filter(id => first[id] >= days[0]).length;
+    document.getElementById('rptIngCount').textContent = ids.length ? `${ids.length}가지${newCount ? ` · 처음 ${newCount}가지` : ''}` : '';
+    document.getElementById('rptIngs').innerHTML = ids.length
+      ? ids.map(id => {
+        const it = ingById(id);
+        const isNew = first[id] >= days[0];
+        return `<span class="ing-count${isNew ? ' new' : ''}" title="${isNew ? '처음 먹은 날 ' + shortDate(first[id]) : ''}">${escapeHtml((it.emoji || '🥗') + ' ' + shortIngName(it))} <b>${cnt[id]}일</b></span>`;
+      }).join('')
+      : '<p class="sub" style="margin:4px 0;">이 기간에 재료가 연결된 기록이 없어요.</p>';
+  }
+  function renderReportSelOnly(item) {
+    renderReport();
+    showRptTip(item);
+  }
+  document.querySelectorAll('#rptRange .chip').forEach(c => {
+    c.addEventListener('click', () => {
+      document.querySelectorAll('#rptRange .chip').forEach(x => x.classList.remove('active'));
+      c.classList.add('active');
+      rptDays = Number(c.dataset.days);
+      rptSel = null;
+      renderReport();
+    });
+  });
+
+  // ===== 홈 화면 설치 (PWA) =====
+  let installEvt = null;
+  const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function syncInstallBox() {
+    const t = document.getElementById('installText');
+    const b = document.getElementById('btnInstall');
+    b.style.display = 'none';
+    if (isStandalone()) { t.textContent = '지금 홈 화면 앱으로 열려 있어요.'; return; }
+    if (location.protocol === 'file:') { t.textContent = '홈 화면 설치는 인터넷 주소(https://…)로 열었을 때 할 수 있어요.'; return; }
+    if (isIOS) {
+      t.innerHTML = '사파리 아래쪽 <b>공유 버튼</b> → <b>홈 화면에 추가</b>를 누르세요.<br>아이폰은 홈 화면 앱과 사파리가 기록을 따로 저장해요. 사파리에서 쓰던 기록은 여기서 <b>백업 파일 저장</b> 후, 홈 화면 앱에서 <b>백업 불러오기</b>로 옮겨 주세요.';
+      return;
+    }
+    if (installEvt) {
+      t.textContent = '버튼을 누르면 홈 화면에 아이콘이 생겨요. 지금까지의 기록도 그대로 보여요.';
+      b.style.display = 'block';
+    } else {
+      t.textContent = '브라우저 메뉴(⋮)에서 "홈 화면에 추가" 또는 "앱 설치"를 눌러 주세요.';
+    }
+  }
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; syncInstallBox(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; showToast('홈 화면에 설치했어요.'); syncInstallBox(); });
+  document.getElementById('btnInstall').addEventListener('click', () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    installEvt.userChoice.finally(() => { installEvt = null; syncInstallBox(); });
+  });
+  document.getElementById('btnProfile').addEventListener('click', syncInstallBox);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
 
   // Initial read-only render
   renderHeader();
