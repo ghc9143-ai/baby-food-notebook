@@ -632,6 +632,7 @@
         <span>🥄 한 끼 기록 추가</span>
         <span class="sub" id="stageHint">초기 권장</span>
       </div>
+      <div class="link-result" id="editBanner" style="display:none; margin:0 0 10px; background:var(--amber-soft);"></div>
       <div class="chip-row" id="quickMenus"></div>
       <div class="grid-2" style="margin-bottom:10px;">
         <div>
@@ -685,7 +686,10 @@
           </div>
         </div>
       </div>
-      <button class="btn-primary" id="btnAddLog">이 날짜에 저장</button>
+      <div class="row-actions" style="margin-top:0;">
+        <button class="btn-soft" id="btnCancelEdit" style="display:none; flex:1;">수정 취소</button>
+        <button class="btn-primary" id="btnAddLog" style="flex:2;">이 날짜에 저장</button>
+      </div>
       <div class="link-result" id="linkResult"></div>
     </div>
   </section>
@@ -1110,6 +1114,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       const moreHtml = logs.length > 2 ? `<span class="cal-mini" style="font-weight:700;">+${logs.length - 2}건</span>` : '';
       cell.innerHTML = `<div class="cal-top"><span class="cal-num">${day}</span>${dotsHtml}</div>${totalHtml}${menuLines}${moreHtml}`;
       cell.addEventListener('click', () => {
+        if (editingLog && editingLog.date !== ymd) cancelEditLog();
         selectedDate = ymd;
         renderCalendar();
         renderLogs();
@@ -1132,6 +1137,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     const now = new Date();
     calYear = now.getFullYear();
     calMonth = now.getMonth();
+    if (editingLog && editingLog.date !== todayStr(0)) cancelEditLog();
     selectedDate = todayStr(0);
     renderCalendar();
     renderLogs();
@@ -1191,8 +1197,17 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
           ${(item.ings && item.ings.length) ? `<div class="link-note">🔗 ${item.ings.map(id => { const g = ingById(id); return escapeHtml(g ? g.name : id); }).join(' · ')}</div>` : ''}
           ${(item.cubes && item.cubes.length) ? `<div class="link-note">🧊 ${item.cubes.map(c => escapeHtml(c.name) + ' ×' + c.n).join(' · ')}</div>` : ''}
         </div>
-        <button class="btn-soft log-del" style="padding:5px 9px; font-size:0.78rem;">삭제</button>
+        <div style="display:flex; flex-direction:column; gap:5px; flex-shrink:0;">
+          <button class="btn-soft log-edit" style="padding:5px 9px; font-size:0.78rem;">수정</button>
+          <button class="btn-soft log-del" style="padding:5px 9px; font-size:0.78rem;">삭제</button>
+        </div>
       `;
+      if (editingLog && editingLog.date === selectedDate && editingLog.idx === idx) {
+        row.style.background = 'var(--amber-soft)';
+        row.style.borderRadius = '12px';
+        row.style.padding = '11px 8px';
+      }
+      row.querySelector('.log-edit').addEventListener('click', () => startEditLog(selectedDate, idx));
       const thumb = row.querySelector('.log-thumb');
       if (thumb) {
         thumb.addEventListener('click', () => {
@@ -1208,6 +1223,10 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
         const next = getLogs(selectedDate).filter((_, i) => i !== idx);
         if (!safeSetItem('log_' + selectedDate, JSON.stringify(next))) return;
         undoLinks(item);
+        if (editingLog && editingLog.date === selectedDate) {
+          if (editingLog.idx === idx) cancelEditLog();
+          else if (editingLog.idx > idx) editingLog.idx--;
+        }
         renderCalendar();
         renderLogs();
         renderLinkBox();
@@ -1307,6 +1326,10 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
   let linkCubes = {};             // 재고 id -> 이번 끼니에 쓴 개수
   let linkCubeTouched = {};       // 사용자가 직접 개수를 바꾼 큐브
   let linkShowAllCubes = false;
+  let linkCubePreset = {};        // 수정 중인 기록이 썼던 큐브 개수 (재료가 선택돼 있는 동안 기본값)
+  let linkEditOldKeys = new Set(); // 수정 중인 기록의 재료 (큐브 기록이 없던 예전 식단이면 자동 채우기 안 함)
+  let linkCubeCredit = {};        // 수정 중인 기록이 이미 썼던 큐브 (저장 시 먼저 돌려놓음)
+  let editingLog = null;          // { date, idx } 수정 중인 기록
 
   function shortIngName(item) {
     return String(item.name).replace(/\(.*?\)/g, '').split('·')[0].trim() || item.name;
@@ -1325,7 +1348,8 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
   }
   function resetLinkState() {
     linkHint = null; linkRemoved = new Set(); linkManual = new Set(); linkAutoName = false;
-    linkCubes = {}; linkCubeTouched = {}; linkShowAllCubes = false;
+    linkCubes = {}; linkCubeTouched = {}; linkShowAllCubes = false; linkCubeCredit = {};
+    linkCubePreset = {}; linkEditOldKeys = new Set();
   }
   function writeAutoMealName() {
     document.getElementById('mealName').value = [...linkManual]
@@ -1460,14 +1484,20 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     const mealText = linkSourceText();
     const matched = inv.filter(it => cubeMatches(it, ings, mealText));
     // 맞는 큐브는 1개 쓴 걸로 미리 채워 둬요. 같은 재료 큐브가 여러 개면 오래된(제조일이 이른) 것 하나만.
+    const keyOf = it => invIngId(it) || it.id;
+    const prefillVal = {};
+    const presetKeys = new Set(matched.filter(it => linkCubePreset[it.id]).map(keyOf));
+    matched.forEach(it => { if (linkCubePreset[it.id]) prefillVal[it.id] = linkCubePreset[it.id]; });
     const firstPerIng = {};
-    matched.filter(it => (it.qty || 0) > 0)
+    matched.filter(it => (it.qty || 0) + (linkCubeCredit[it.id] || 0) > 0)
       .sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')))
-      .forEach(it => { const key = invIngId(it) || it.id; if (!firstPerIng[key]) firstPerIng[key] = it.id; });
-    const prefill = new Set(Object.values(firstPerIng));
-    matched.forEach(it => { if (!linkCubeTouched[it.id] && prefill.has(it.id)) linkCubes[it.id] = 1; });
+      .forEach(it => { const key = keyOf(it); if (!firstPerIng[key]) firstPerIng[key] = it.id; });
+    Object.entries(firstPerIng).forEach(([key, id]) => {
+      if (!presetKeys.has(key) && !linkEditOldKeys.has(key)) prefillVal[id] = 1;
+    });
+    matched.forEach(it => { if (!linkCubeTouched[it.id] && prefillVal[it.id]) linkCubes[it.id] = prefillVal[it.id]; });
     Object.keys(linkCubes).forEach(id => {
-      if (!linkCubeTouched[id] && !prefill.has(id)) delete linkCubes[id];
+      if (!linkCubeTouched[id] && !prefillVal[id]) delete linkCubes[id];
     });
     const visible = linkShowAllCubes ? inv : inv.filter(it => matched.includes(it) || linkCubes[it.id]);
     box.innerHTML = '';
@@ -1475,10 +1505,11 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     if (!visible.length) box.innerHTML = '<span class="link-note">고른 재료와 맞는 큐브가 없어요.</span>';
     visible.forEach(it => {
       const n = linkCubes[it.id] || 0;
+      const avail = (it.qty || 0) + (linkCubeCredit[it.id] || 0);
       const row = document.createElement('div');
       row.className = 'link-cube-row' + (n ? ' picked' : '');
       row.innerHTML = `
-        <span class="link-cube-name">${escapeHtml(it.name)} <span class="link-note">(남은 ${it.qty || 0}개${it.date ? ' · ' + escapeHtml(it.date.slice(5).replace('-', '/')) + ' 제조' : ''})</span></span>
+        <span class="link-cube-name">${escapeHtml(it.name)} <span class="link-note">(남은 ${avail}개${it.date ? ' · ' + escapeHtml(it.date.slice(5).replace('-', '/')) + ' 제조' : ''})</span></span>
         <span class="inv-stepper">
           <button type="button" class="step-btn" data-op="-" aria-label="하나 덜 쓰기">-</button>
           <span class="inv-qty">${n}개</span>
@@ -1488,7 +1519,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
         linkCubeTouched[it.id] = true; linkCubes[it.id] = Math.max(0, n - 1); renderLinkBox();
       });
       row.querySelector('[data-op="+"]').addEventListener('click', () => {
-        linkCubeTouched[it.id] = true; linkCubes[it.id] = Math.min(it.qty || 0, n + 1); renderLinkBox();
+        linkCubeTouched[it.id] = true; linkCubes[it.id] = Math.min(avail, n + 1); renderLinkBox();
       });
       box.appendChild(row);
     });
@@ -1623,9 +1654,79 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     }
   }
 
+  function setMealPhotoPreview(photo) {
+    pendingMealPhoto = photo || '';
+    document.getElementById('mealPhoto').value = '';
+    document.getElementById('mealPhotoPreview').src = pendingMealPhoto;
+    document.getElementById('mealPhotoPreviewWrap').style.display = pendingMealPhoto ? 'flex' : 'none';
+  }
+  function clearMealForm() {
+    document.getElementById('mealReaction').value = 'none';
+    resetLinkState();
+    document.getElementById('mealName').value = '';
+    document.getElementById('mealAmount').value = '';
+    document.getElementById('mealNote').value = '';
+    setMealPhotoPreview('');
+  }
+  function syncEditUi() {
+    const banner = document.getElementById('editBanner');
+    const cancel = document.getElementById('btnCancelEdit');
+    const btn = document.getElementById('btnAddLog');
+    if (editingLog) {
+      banner.style.display = 'block';
+      banner.textContent = `✏️ ${formatDateKo(editingLog.date)} 기록을 고치는 중이에요. 저장하면 알레르기 상태와 재고도 고친 내용대로 다시 맞춰요.`;
+      cancel.style.display = 'block';
+      btn.textContent = '수정 내용 저장';
+    } else {
+      banner.style.display = 'none';
+      cancel.style.display = 'none';
+      btn.textContent = '이 날짜에 저장';
+    }
+  }
+  function startEditLog(date, idx) {
+    const item = getLogs(date)[idx];
+    if (!item) return;
+    resetLinkState();
+    editingLog = { date, idx };
+    document.getElementById('mealSlot').value = item.slot || '아침';
+    document.getElementById('mealName').value = item.name || '';
+    document.getElementById('mealAmount').value = item.amount || '';
+    document.getElementById('mealReaction').value = item.reaction || 'none';
+    document.getElementById('mealNote').value = item.note || '';
+    setMealPhotoPreview(item.photo || '');
+    if (Array.isArray(item.ings)) {
+      item.ings.forEach(id => linkManual.add(id));
+      detectIngredients(item.name || '').forEach(id => { if (!item.ings.includes(id)) linkRemoved.add(id); });
+    }
+    ensureInvIds();
+    (item.cubes || []).forEach(c => {
+      linkCubeCredit[c.id] = (linkCubeCredit[c.id] || 0) + c.n;
+      linkCubePreset[c.id] = (linkCubePreset[c.id] || 0) + c.n;
+    });
+    // 예전에 큐브 기록 없이 저장된 식단의 재료는 큐브를 자동으로 채우지 않아요 (이중 차감 방지)
+    (Array.isArray(item.ings) ? item.ings : detectIngredients(item.name || '')).forEach(id => linkEditOldKeys.add(id));
+    document.getElementById('linkResult').style.display = 'none';
+    syncEditUi();
+    renderLogs();
+    renderLinkBox();
+    document.getElementById('editBanner').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function cancelEditLog() {
+    editingLog = null;
+    clearMealForm();
+    syncEditUi();
+    renderLogs();
+    renderLinkBox();
+  }
+  document.getElementById('btnCancelEdit').addEventListener('click', cancelEditLog);
+
   document.getElementById('btnAddLog').addEventListener('click', () => {
     const name = document.getElementById('mealName').value.trim();
     if (!name) return;
+    const editCtx = editingLog;
+    const logDate = editCtx ? editCtx.date : selectedDate;
+    const oldEntry = editCtx ? getLogs(logDate)[editCtx.idx] : null;
+    if (editCtx && !oldEntry) { cancelEditLog(); return; }
     const entry = {
       slot: document.getElementById('mealSlot').value,
       name,
@@ -1635,12 +1736,13 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       photo: pendingMealPhoto || '',
       ings: currentLinkIngs()
     };
-    const next = getLogs(selectedDate);
-    next.push(entry);
+    if (oldEntry && oldEntry.date) entry.date = oldEntry.date;
+    const next = getLogs(logDate);
+    if (editCtx) next[editCtx.idx] = entry; else next.push(entry);
     // 1) 식단 기록부터 저장 (저장 공간 부족 처리 포함). 실패하면 재고·재료는 건드리지 않아요.
     const writeLog = () => {
       try {
-        localStorage.setItem('log_' + selectedDate, JSON.stringify(next));
+        localStorage.setItem('log_' + logDate, JSON.stringify(next));
         maybeWarnStorage();
         return true;
       } catch (err) {
@@ -1652,28 +1754,26 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
         const ok = confirm('저장 공간이 가득 차서 사진을 저장할 수 없어요.\n\n[확인] 사진 없이 기록만 저장\n[취소] 저장하지 않고 입력 내용 그대로 두기\n\n공간을 늘리려면 아기 설정에서 백업한 뒤 오래된 사진 기록을 지워 주세요.');
         if (!ok) return false;
         entry.photo = '';
-        if (!safeSetItem('log_' + selectedDate, JSON.stringify(next))) return false;
+        if (!safeSetItem('log_' + logDate, JSON.stringify(next))) return false;
         showToast('사진은 빼고 기록만 저장했어요.', false, 4000);
         return true;
       }
     };
     if (!writeLog()) return;
-    // 2) 재고 차감 · 재료 상태 반영 후, 되돌리기 정보까지 기록에 함께 저장
+    // 2) 수정이면 예전 기록의 효과(큐브 차감·재료 상태)를 먼저 되돌리고,
+    //    재고 차감 · 재료 상태를 새로 반영한 뒤, 되돌리기 정보까지 기록에 함께 저장
+    if (oldEntry) undoLinks(oldEntry);
     const cubeLines = applyCubeLinks(entry);
-    const ingLines = applyIngLinks(entry, selectedDate);
-    safeSetItem('log_' + selectedDate, JSON.stringify(next));
+    const ingLines = applyIngLinks(entry, logDate);
+    safeSetItem('log_' + logDate, JSON.stringify(next));
     const resBox = document.getElementById('linkResult');
     const allLines = [...ingLines, ...cubeLines];
-    resBox.innerHTML = allLines.length ? '저장했어요.<br>' + allLines.join('<br>') : '';
-    resBox.style.display = allLines.length ? 'block' : 'none';
-    document.getElementById('mealReaction').value = 'none';
-    resetLinkState();
-    document.getElementById('mealName').value = '';
-    document.getElementById('mealAmount').value = '';
-    document.getElementById('mealNote').value = '';
-    pendingMealPhoto = '';
-    document.getElementById('mealPhoto').value = '';
-    document.getElementById('mealPhotoPreviewWrap').style.display = 'none';
+    const head = editCtx ? '수정했어요.' : '저장했어요.';
+    resBox.innerHTML = (allLines.length || editCtx) ? head + (allLines.length ? '<br>' + allLines.join('<br>') : '') : '';
+    resBox.style.display = (allLines.length || editCtx) ? 'block' : 'none';
+    editingLog = null;
+    clearMealForm();
+    syncEditUi();
     renderCalendar();
     renderLogs();
     renderLinkBox();
