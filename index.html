@@ -595,10 +595,10 @@
 
   <nav class="tabs" role="tablist">
     <button class="tab active" data-tab="log">식단·달력</button>
-    <button class="tab" data-tab="calc">물양계산</button>
     <button class="tab" data-tab="recipes">레시피</button>
     <button class="tab" data-tab="inv">재고관리</button>
     <button class="tab" data-tab="ing">알레르기</button>
+    <button class="tab" data-tab="calc">물양계산</button>
   </nav>
 
   <!-- 1. 식단 캘린더 + 일일 기록 -->
@@ -667,10 +667,11 @@
         </div>
       </div>
       <div class="link-box" id="linkBox" style="margin-bottom:12px;">
-        <label class="field" style="margin-bottom:6px;">🔗 들어간 재료 <span class="link-note">· 저장하면 알레르기 탭에 자동 반영 (눌러서 빼기)</span></label>
+        <label class="field" style="margin-bottom:6px;">🔗 들어간 재료 <span class="link-note">· 고르면 메뉴 이름에 적히고, 저장하면 알레르기 탭에 반영돼요</span></label>
         <div class="chip-row" id="linkIngs"></div>
-        <select id="linkIngAdd" style="margin-bottom:10px;"><option value="">+ 재료 직접 고르기</option></select>
-        <label class="field" style="margin-bottom:4px;">🧊 사용한 냉동 큐브 <span class="link-note">· 저장하면 재고에서 자동 차감</span></label>
+        <select id="linkIngAdd"><option value="">+ 재료 고르기</option></select>
+        <div id="linkFreezer" style="margin-top:8px;"></div>
+        <label class="field" style="margin:10px 0 4px;">🧊 사용한 냉동 큐브 <span class="link-note">· 저장하면 재고에서 자동 차감</span></label>
         <div id="linkCubes"></div>
       </div>
       <div style="margin-bottom:12px;">
@@ -763,6 +764,10 @@
       <div class="card-title">
         <span>🧊 이유식 큐브 · 재료 재고</span>
         <span class="sub" id="invSummary">0종</span>
+      </div>
+      <div style="margin-bottom:8px;">
+        <label class="field" for="invIng">식재료 (알레르기 · 식단과 같은 목록)</label>
+        <select id="invIng"></select>
       </div>
       <div class="grid-2" style="margin-bottom:8px;">
         <div>
@@ -1148,7 +1153,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       const b = document.createElement('button');
       b.className = 'chip';
       b.textContent = '+ ' + name;
-      b.addEventListener('click', () => { document.getElementById('mealName').value = name; renderLinkBox(); });
+      b.addEventListener('click', () => { document.getElementById('mealName').value = name; linkAutoName = false; renderLinkBox(); });
       wrap.appendChild(b);
     });
   }
@@ -1198,7 +1203,8 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       }
       row.querySelector('.log-del').addEventListener('click', () => {
         const hasLinks = (item.cubes && item.cubes.length) || (item.ingSet && Object.keys(item.ingSet).length);
-        if (hasLinks && !confirm('이 기록을 지울까요?\n같이 빠졌던 큐브는 재고로 돌려놓고, 재료 상태도 이전으로 되돌려요.')) return;
+        const hadCubes = item.cubes && item.cubes.length;
+        if (hasLinks && !confirm('이 기록을 지울까요?\n' + (hadCubes ? '이 기록으로 빠졌던 큐브는 재고로 돌려놓고, ' : '') + '재료 상태도 이전으로 되돌려요.')) return;
         const next = getLogs(selectedDate).filter((_, i) => i !== idx);
         if (!safeSetItem('log_' + selectedDate, JSON.stringify(next))) return;
         undoLinks(item);
@@ -1294,21 +1300,17 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     if (!st || (st.status === 'none' && !st.note)) localStorage.removeItem('ing_' + id);
     else safeSetItem('ing_' + id, JSON.stringify(st));
   }
-  function ensureInvIds() {
-    const list = getInvList();
-    let changed = false;
-    list.forEach((it, i) => { if (!it.id) { it.id = 'inv_' + Date.now() + '_' + i; changed = true; } });
-    if (changed) saveInvList(list);
-    return list;
-  }
-
   let linkHint = null;            // 레시피에서 넣었을 때 그 레시피 재료 글
   let linkRemoved = new Set();    // 자동 인식됐지만 사용자가 뺀 재료
-  let linkManual = new Set();     // 사용자가 직접 고른 재료
-  let linkCubes = {};             // invId -> 사용 개수
-  let linkCubeTouched = {};       // 사용자가 직접 손댄 큐브
+  let linkManual = new Set();     // 사용자가 직접 고른 재료 (고른 순서)
+  let linkAutoName = false;       // 메뉴 이름을 고른 재료로 자동으로 채우는 중인지
+  let linkCubes = {};             // 재고 id -> 이번 끼니에 쓴 개수
+  let linkCubeTouched = {};       // 사용자가 직접 개수를 바꾼 큐브
   let linkShowAllCubes = false;
 
+  function shortIngName(item) {
+    return String(item.name).replace(/\(.*?\)/g, '').split('·')[0].trim() || item.name;
+  }
   function linkSourceText() {
     const name = document.getElementById('mealName').value;
     let t = name;
@@ -1316,32 +1318,81 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     return t;
   }
   function currentLinkIngs() {
+    if (linkAutoName) return [...linkManual].filter(id => ingById(id));
     const auto = detectIngredients(linkSourceText()).filter(id => !linkRemoved.has(id));
-    linkManual.forEach(id => { if (!auto.includes(id)) auto.push(id); });
+    linkManual.forEach(id => { if (!auto.includes(id) && ingById(id)) auto.push(id); });
     return auto;
   }
-  function cubeMatches(inv, ings, mealText) {
-    const base = String(inv.name).replace(/큐브|냉동|\s/g, '');
-    if (base && String(mealText).replace(/\s/g, '').includes(base)) return true;
-    return ings.some(id => {
-      const item = ingById(id);
-      return item && ingKeywords(item).some(kw => kw.length > 1 ? String(inv.name).includes(kw) : textTokens(inv.name).includes(kw));
-    });
-  }
-
   function resetLinkState() {
-    linkHint = null; linkRemoved = new Set(); linkManual = new Set();
+    linkHint = null; linkRemoved = new Set(); linkManual = new Set(); linkAutoName = false;
     linkCubes = {}; linkCubeTouched = {}; linkShowAllCubes = false;
   }
+  function writeAutoMealName() {
+    document.getElementById('mealName').value = [...linkManual]
+      .map(id => ingById(id)).filter(Boolean).map(shortIngName).join(' ');
+  }
+  // 재료를 고르면: 메뉴 이름이 비어 있거나 자동으로 채우던 중이면 이름을 재료로 다시 써요.
+  function pickLinkIng(id) {
+    if (!id || !ingById(id)) return;
+    const nameEl = document.getElementById('mealName');
+    if (!linkAutoName && !nameEl.value.trim()) linkAutoName = true;
+    linkRemoved.delete(id); linkManual.add(id);
+    if (linkAutoName) writeAutoMealName();
+    renderLinkBox();
+  }
+  function unpickLinkIng(id) {
+    linkManual.delete(id);
+    if (linkAutoName) writeAutoMealName();
+    else linkRemoved.add(id);
+    renderLinkBox();
+  }
+
+  // 재고(냉동실)와 식재료 연결: 재고 항목의 ingId, 예전 항목은 이름으로 추정
+  function invIngId(it) {
+    if (it.ingId && ingById(it.ingId)) return it.ingId;
+    return detectIngredients(it.name)[0] || null;
+  }
+  function freezerQtyByIng() {
+    const map = {};
+    getInvList().forEach(it => {
+      const id = invIngId(it);
+      if (id) map[id] = (map[id] || 0) + (Number(it.qty) || 0);
+    });
+    return map;
+  }
+  function lastMealDate(id) {
+    let last = '';
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith('log_')) continue;
+      const day = k.slice(4);
+      if (day <= last) continue;
+      let arr = [];
+      try { arr = JSON.parse(localStorage.getItem(k)) || []; } catch { arr = []; }
+      if (arr.some(e => Array.isArray(e.ings) && e.ings.includes(id))) last = day;
+    }
+    return last;
+  }
+
+  // 새 식재료 등록 모달을 열고, 등록되면 callback(id)
+  let afterIngAdded = null;
+  function openAddIngModal(cb, presetName) {
+    afterIngAdded = cb || null;
+    document.getElementById('newIngName').value = presetName || '';
+    document.getElementById('newIngAge').value = '6m+';
+    document.getElementById('newIngEmoji').value = '';
+    document.getElementById('addIngModal').classList.add('open');
+  }
+  const NEW_ING_OPTION = '<option value="__new__">➕ 목록에 없는 재료 새로 등록…</option>';
 
   function renderLinkBox() {
     const ings = currentLinkIngs();
-    const autoAll = detectIngredients(linkSourceText());
+    const autoAll = linkAutoName ? [] : detectIngredients(linkSourceText());
     const chipBox = document.getElementById('linkIngs');
     chipBox.innerHTML = '';
-    const shown = [...ings, ...autoAll.filter(id => linkRemoved.has(id))];
+    const shown = [...ings, ...autoAll.filter(id => linkRemoved.has(id) && !ings.includes(id))];
     if (!shown.length) {
-      chipBox.innerHTML = '<span class="link-note">메뉴 이름에서 재료를 못 찾았어요. 아래에서 직접 골라 주세요.</span>';
+      chipBox.innerHTML = '<span class="link-note">아래에서 재료를 고르거나, 메뉴 이름을 쓰면 재료를 찾아 드려요.</span>';
     }
     const labels = { none: '미도전', testing: '도전중', safe: '안전', allergy: '주의' };
     shown.forEach(id => {
@@ -1352,63 +1403,94 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip' + (on ? ' active' : ' off');
-      b.textContent = `${item.emoji || '🥗'} ${item.name} · ${labels[st] || st}`;
-      b.addEventListener('click', () => {
-        if (on) { linkManual.delete(id); linkRemoved.add(id); }
-        else { linkRemoved.delete(id); linkManual.add(id); }
-        renderLinkBox();
-      });
+      b.textContent = `${item.emoji || '🥗'} ${item.name} · ${labels[st] || st}${on ? ' ✕' : ''}`;
+      b.addEventListener('click', () => { on ? unpickLinkIng(id) : pickLinkIng(id); });
       chipBox.appendChild(b);
     });
 
     const sel = document.getElementById('linkIngAdd');
-    sel.innerHTML = '<option value="">+ 재료 직접 고르기</option>' + getAllIngredients()
+    sel.innerHTML = '<option value="">+ 재료 고르기</option>' + getAllIngredients()
       .filter(i => !ings.includes(i.id))
-      .map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml((i.emoji || '') + ' ' + i.name)}</option>`).join('');
+      .map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml((i.emoji || '') + ' ' + i.name)}</option>`).join('') + NEW_ING_OPTION;
 
-    // Cubes
+    // 냉동실에 있는 재료 바로 고르기 (재고는 자동으로 줄지 않아요)
+    const fz = document.getElementById('linkFreezer');
+    const qty = freezerQtyByIng();
+    const avail = Object.keys(qty).filter(id => qty[id] > 0 && !ings.includes(id) && ingById(id));
+    fz.innerHTML = '';
+    if (avail.length) {
+      const lab = document.createElement('div');
+      lab.className = 'link-note';
+      lab.style.marginBottom = '4px';
+      lab.textContent = '🧊 냉동실에 있는 재료';
+      fz.appendChild(lab);
+      const row = document.createElement('div');
+      row.className = 'chip-row';
+      row.style.marginBottom = '0';
+      avail.forEach(id => {
+        const item = ingById(id);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip';
+        b.textContent = `+ ${item.emoji || '🥗'} ${shortIngName(item)} (${qty[id]}개)`;
+        b.addEventListener('click', () => pickLinkIng(id));
+        row.appendChild(b);
+      });
+      fz.appendChild(row);
+    }
+    renderLinkCubes(ings);
+  }
+  function ensureInvIds() {
+    const list = getInvList();
+    let changed = false;
+    list.forEach((it, i) => { if (!it.id) { it.id = 'inv_' + Date.now() + '_' + i; changed = true; } });
+    if (changed) saveInvList(list);
+    return list;
+  }
+  // 고른 재료와 같은 식재료의 큐브 (식재료가 없는 큐브는 메뉴 이름에 큐브 이름이 들어 있으면)
+  function cubeMatches(it, ings, mealText) {
+    const id = invIngId(it);
+    if (id) return ings.includes(id);
+    const base = String(it.name).replace(/큐브|냉동|\d+\s*g|\s/g, '');
+    return !!base && String(mealText).replace(/\s/g, '').includes(base);
+  }
+  function renderLinkCubes(ings) {
     const inv = ensureInvIds();
+    const box = document.getElementById('linkCubes');
     const mealText = linkSourceText();
-    const cubeBox = document.getElementById('linkCubes');
     const matched = inv.filter(it => cubeMatches(it, ings, mealText));
-    // [추측] 이름이 맞는 큐브는 1개 쓴 걸로 미리 채워 둬요. 0으로 내리면 차감 안 돼요.
-    matched.forEach(it => {
-      if (!linkCubeTouched[it.id] && (it.qty || 0) > 0) linkCubes[it.id] = 1;
-    });
+    // 맞는 큐브는 1개 쓴 걸로 미리 채워 둬요. 같은 재료 큐브가 여러 개면 오래된(제조일이 이른) 것 하나만.
+    const firstPerIng = {};
+    matched.filter(it => (it.qty || 0) > 0)
+      .sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')))
+      .forEach(it => { const key = invIngId(it) || it.id; if (!firstPerIng[key]) firstPerIng[key] = it.id; });
+    const prefill = new Set(Object.values(firstPerIng));
+    matched.forEach(it => { if (!linkCubeTouched[it.id] && prefill.has(it.id)) linkCubes[it.id] = 1; });
     Object.keys(linkCubes).forEach(id => {
-      if (!linkCubeTouched[id] && !matched.find(m => m.id === id)) delete linkCubes[id];
+      if (!linkCubeTouched[id] && !prefill.has(id)) delete linkCubes[id];
     });
     const visible = linkShowAllCubes ? inv : inv.filter(it => matched.includes(it) || linkCubes[it.id]);
-    cubeBox.innerHTML = '';
-    if (!inv.length) {
-      cubeBox.innerHTML = '<span class="link-note">재고관리 탭에 등록된 큐브가 없어요.</span>';
-      return;
-    }
-    if (!visible.length) {
-      cubeBox.innerHTML = '<span class="link-note">메뉴와 맞는 큐브가 없어요.</span>';
-    }
+    box.innerHTML = '';
+    if (!inv.length) { box.innerHTML = '<span class="link-note">재고관리 탭에 등록된 큐브가 없어요.</span>'; return; }
+    if (!visible.length) box.innerHTML = '<span class="link-note">고른 재료와 맞는 큐브가 없어요.</span>';
     visible.forEach(it => {
       const n = linkCubes[it.id] || 0;
       const row = document.createElement('div');
       row.className = 'link-cube-row' + (n ? ' picked' : '');
       row.innerHTML = `
-        <span class="link-cube-name">${escapeHtml(it.name)} <span class="link-note">(남은 ${it.qty || 0}개)</span></span>
+        <span class="link-cube-name">${escapeHtml(it.name)} <span class="link-note">(남은 ${it.qty || 0}개${it.date ? ' · ' + escapeHtml(it.date.slice(5).replace('-', '/')) + ' 제조' : ''})</span></span>
         <span class="inv-stepper">
           <button type="button" class="step-btn" data-op="-" aria-label="하나 덜 쓰기">-</button>
           <span class="inv-qty">${n}개</span>
           <button type="button" class="step-btn" data-op="+" aria-label="하나 더 쓰기">+</button>
         </span>`;
       row.querySelector('[data-op="-"]').addEventListener('click', () => {
-        linkCubeTouched[it.id] = true;
-        linkCubes[it.id] = Math.max(0, n - 1);
-        renderLinkBox();
+        linkCubeTouched[it.id] = true; linkCubes[it.id] = Math.max(0, n - 1); renderLinkBox();
       });
       row.querySelector('[data-op="+"]').addEventListener('click', () => {
-        linkCubeTouched[it.id] = true;
-        linkCubes[it.id] = Math.min(it.qty || 0, n + 1);
-        renderLinkBox();
+        linkCubeTouched[it.id] = true; linkCubes[it.id] = Math.min(it.qty || 0, n + 1); renderLinkBox();
       });
-      cubeBox.appendChild(row);
+      box.appendChild(row);
     });
     const more = document.createElement('button');
     more.type = 'button';
@@ -1416,14 +1498,38 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     more.style.cssText = 'margin-top:6px; padding:4px 9px; font-size:0.75rem;';
     more.textContent = linkShowAllCubes ? '맞는 큐브만 보기' : `다른 큐브도 보기 (${inv.length}종)`;
     more.addEventListener('click', () => { linkShowAllCubes = !linkShowAllCubes; renderLinkBox(); });
-    cubeBox.appendChild(more);
+    box.appendChild(more);
   }
-  document.getElementById('mealName').addEventListener('input', () => renderLinkBox());
+  function applyCubeLinks(entry) {
+    const lines = [];
+    const inv = ensureInvIds();
+    entry.cubes = [];
+    Object.entries(linkCubes).forEach(([id, n]) => {
+      const it = inv.find(x => x.id === id);
+      if (!it || !n) return;
+      const used = Math.min(n, it.qty || 0);
+      if (!used) return;
+      const before = it.qty || 0;
+      it.qty = before - used;
+      entry.cubes.push({ id, name: it.name, n: used });
+      lines.push(`🧊 ${escapeHtml(it.name)} ${before}개 → ${it.qty}개`);
+    });
+    if (entry.cubes.length) saveInvList(inv);
+    return lines;
+  }
+  document.getElementById('mealName').addEventListener('input', () => {
+    if (linkAutoName) {
+      // 직접 고쳐 쓰기 시작하면 자동 이름은 멈추고, 고른 재료는 그대로 유지
+      linkAutoName = false;
+    }
+    renderLinkBox();
+  });
   document.getElementById('linkIngAdd').addEventListener('change', (e) => {
     const id = e.target.value;
+    e.target.value = '';
     if (!id) return;
-    linkRemoved.delete(id); linkManual.add(id);
-    renderLinkBox();
+    if (id === '__new__') { openAddIngModal(newId => pickLinkIng(newId)); return; }
+    pickLinkIng(id);
   });
 
   // 상태 규칙 (혜수님 확인 2026-12-05):
@@ -1471,24 +1577,6 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
   }
   const LINK_LABELS = { none: '미도전', testing: '도전중', safe: '안전 통과', allergy: '알레르기 주의' };
 
-  function applyLinks(entry, ymd) {
-    const lines = [];
-    // 재고 차감
-    const inv = ensureInvIds();
-    entry.cubes = [];
-    Object.entries(linkCubes).forEach(([id, n]) => {
-      const it = inv.find(x => x.id === id);
-      if (!it || !n) return;
-      const used = Math.min(n, it.qty || 0);
-      if (!used) return;
-      const before = it.qty || 0;
-      it.qty = before - used;
-      entry.cubes.push({ id, name: it.name, n: used });
-      lines.push(`🧊 ${escapeHtml(it.name)} ${before}개 → ${it.qty}개`);
-    });
-    saveInvList(inv);
-    return lines;
-  }
   function applyIngLinks(entry, ymd) {
     // 로그가 저장된 뒤 호출 (안전 통과 날짜 계산에 이번 기록 포함)
     const lines = [];
@@ -1518,7 +1606,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     }
     return lines;
   }
-  // 기록 삭제 시 되돌리기: 큐브는 다시 채우고, 재료 상태는 그 뒤로 안 바뀌었을 때만 이전 상태로.
+  // 기록 삭제 시 되돌리기: 차감했던 큐브는 다시 채우고, 재료 상태는 그 뒤로 안 바뀌었을 때만 이전 상태로.
   function undoLinks(entry) {
     if (Array.isArray(entry.cubes) && entry.cubes.length) {
       const inv = getInvList();
@@ -1571,7 +1659,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     };
     if (!writeLog()) return;
     // 2) 재고 차감 · 재료 상태 반영 후, 되돌리기 정보까지 기록에 함께 저장
-    const cubeLines = applyLinks(entry, selectedDate);
+    const cubeLines = applyCubeLinks(entry);
     const ingLines = applyIngLinks(entry, selectedDate);
     safeSetItem('log_' + selectedDate, JSON.stringify(next));
     const resBox = document.getElementById('linkResult');
@@ -1706,6 +1794,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     if (!activeRecipe) return;
     document.getElementById('mealName').value = activeRecipe.title;
     linkHint = { title: activeRecipe.title, ing: activeRecipe.ing || '' };
+    linkAutoName = false;
     renderLinkBox();
     closeRm();
     document.querySelector('[data-tab="log"]').click();
@@ -1744,7 +1833,23 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     const now = new Date();
     return Math.max(0, Math.floor((now - d) / 86400000));
   }
+  const INV_CAT_BY_ING = { '단백질': '육류·어류', '채소': '채소', '곡물': '베이스·육수', '과일': '과일·간식' };
+  function renderInvIngSelect(selectedId) {
+    const sel = document.getElementById('invIng');
+    const cur = selectedId !== undefined ? selectedId : sel.value;
+    sel.innerHTML = '<option value="">식재료 고르기 (선택)</option>' + getAllIngredients()
+      .map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml((i.emoji || '') + ' ' + i.name)}</option>`).join('') + NEW_ING_OPTION;
+    sel.value = cur && ingById(cur) ? cur : '';
+  }
+  function applyInvIngPick(id) {
+    const item = ingById(id);
+    if (!item) return;
+    document.getElementById('invName').value = shortIngName(item) + ' 큐브';
+    const cat = INV_CAT_BY_ING[item.cat];
+    if (cat) document.getElementById('invCat').value = cat;
+  }
   function renderInventory() {
+    renderInvIngSelect();
     const items = getInvList();
     document.getElementById('invSummary').textContent = `${items.length}종`;
     const box = document.getElementById('invList');
@@ -1757,12 +1862,21 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
       const days = daysSince(item.date);
       const low = item.qty <= 2;
       const old = days !== null && days >= 14;
+      const ingId = invIngId(item);
+      const ingSt = ingId ? getIngState(ingId).status : null;
+      const ingTag = ingId ? ({
+        none: '<span class="tag tag-meal">미도전</span>',
+        testing: '<span class="tag tag-warn">도전중</span>',
+        safe: '<span class="tag tag-ok">안전 통과</span>',
+        allergy: '<span class="tag tag-bad">⚠️ 알레르기 주의</span>'
+      }[ingSt] || '') : '';
       const row = document.createElement('div');
       row.className = 'inv-row';
       row.innerHTML = `
         <div style="min-width:0; flex:1;">
           <div style="margin-bottom:3px;">
             <span class="tag tag-meal">${escapeHtml(item.cat)}</span>
+            ${ingTag}
             ${low ? '<span class="tag tag-warn">재고 부족</span>' : ''}
             ${old ? `<span class="tag tag-bad">${days}일 경과</span>` : (days !== null ? `<span class="tag tag-ok">D+${days}</span>` : '')}
           </div>
@@ -1781,33 +1895,47 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
         list[idx].qty = Math.max(0, (list[idx].qty || 0) - 1);
         saveInvList(list);
         renderInventory();
+        renderLinkBox();
       });
       row.querySelector('[data-op="+"]').addEventListener('click', () => {
         const list = getInvList();
         list[idx].qty = (list[idx].qty || 0) + 1;
         saveInvList(list);
         renderInventory();
+        renderLinkBox();
       });
       row.querySelector('[data-op="del"]').addEventListener('click', () => {
         const list = getInvList().filter((_, i) => i !== idx);
         saveInvList(list);
         renderInventory();
+        renderLinkBox();
       });
       box.appendChild(row);
     });
   }
 
   document.getElementById('invDate').value = todayStr(0);
+  document.getElementById('invIng').addEventListener('change', (e) => {
+    const id = e.target.value;
+    if (id === '__new__') {
+      e.target.value = '';
+      openAddIngModal(newId => { renderInvIngSelect(newId); applyInvIngPick(newId); });
+      return;
+    }
+    applyInvIngPick(id);
+  });
   document.getElementById('btnAddInv').addEventListener('click', () => {
     const name = document.getElementById('invName').value.trim();
     if (!name) return;
     const qty = Math.max(1, Number(document.getElementById('invQty').value) || 1);
     const date = document.getElementById('invDate').value || todayStr(0);
     const cat = document.getElementById('invCat').value;
+    const ingId = document.getElementById('invIng').value || detectIngredients(name)[0] || '';
     const list = getInvList();
-    list.unshift({ name, qty, date, cat });
+    list.unshift(ingId ? { name, qty, date, cat, ingId } : { name, qty, date, cat });
     saveInvList(list);
     document.getElementById('invName').value = '';
+    document.getElementById('invIng').value = '';
     renderInventory();
     renderLinkBox();
   });
@@ -1865,7 +1993,10 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     const st = getIngState(item.id);
     editingIngStatus = st.status;
     document.getElementById('ingModalTitle').textContent = `${item.emoji || '🥗'} ${item.name}`;
-    document.getElementById('ingModalMeta').textContent = `${item.cat} · 권장 시기 ${item.age || '-'}`;
+    const fq = freezerQtyByIng()[item.id] || 0;
+    const lm = lastMealDate(item.id);
+    document.getElementById('ingModalMeta').textContent = `${item.cat} · 권장 시기 ${item.age || '-'}`
+      + ` · 냉동실 ${fq}개` + (lm ? ` · 마지막 식단 ${lm.slice(5).replace('-', '/')}` : '');
     document.getElementById('ingNoteInput').value = st.note || '';
     document.getElementById('btnDeleteIng').style.display = editingIngIsCustom ? 'inline-block' : 'none';
     syncIngChips();
@@ -1888,6 +2019,8 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     }));
     document.getElementById('ingModal').classList.remove('open');
     renderIngredients();
+    renderInventory();
+    renderLinkBox();
   });
   document.getElementById('btnDeleteIng').addEventListener('click', () => {
     if (!editingIngId || !editingIngIsCustom) return;
@@ -1896,30 +2029,38 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     localStorage.removeItem('ing_' + editingIngId);
     document.getElementById('ingModal').classList.remove('open');
     renderIngredients();
+    renderInventory();
+    renderLinkBox();
   });
 
-  document.getElementById('btnOpenAddIng').addEventListener('click', () => {
-    document.getElementById('newIngName').value = '';
-    document.getElementById('newIngAge').value = '6m+';
-    document.getElementById('newIngEmoji').value = '';
-    document.getElementById('addIngModal').classList.add('open');
-  });
+  document.getElementById('btnOpenAddIng').addEventListener('click', () => openAddIngModal(null));
   document.getElementById('btnCloseAddIng').addEventListener('click', () => {
+    afterIngAdded = null;
     document.getElementById('addIngModal').classList.remove('open');
   });
   document.getElementById('addIngModal').addEventListener('click', e => {
-    if (e.target.id === 'addIngModal') document.getElementById('addIngModal').classList.remove('open');
+    if (e.target.id === 'addIngModal') { afterIngAdded = null; document.getElementById('addIngModal').classList.remove('open'); }
   });
   document.getElementById('btnSaveAddIng').addEventListener('click', () => {
     const name = document.getElementById('newIngName').value.trim();
     if (!name) return;
+    const cb = afterIngAdded;
+    afterIngAdded = null;
+    const dup = getAllIngredients().find(i => i.name.replace(/\s/g, '') === name.replace(/\s/g, ''));
+    if (dup) {
+      document.getElementById('addIngModal').classList.remove('open');
+      if (typeof showToast === 'function') showToast(`'${dup.name}'은(는) 이미 목록에 있어서 그걸 골랐어요.`, false, 3500);
+      if (cb) cb(dup.id);
+      return;
+    }
     const cat = document.getElementById('newIngCat').value;
     const age = document.getElementById('newIngAge').value.trim() || '6m+';
     const defaultEmoji = { '곡물': '🌾', '채소': '🥬', '과일': '🍎', '단백질': '🍖', '알레르기': '⚠️' }[cat] || '🥗';
     const emoji = document.getElementById('newIngEmoji').value.trim() || defaultEmoji;
     const list = getCustomIngredients();
+    const newId = 'custom_' + Date.now();
     list.push({
-      id: 'custom_' + Date.now(),
+      id: newId,
       name,
       emoji,
       cat,
@@ -1929,6 +2070,8 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     saveCustomIngredients(list);
     document.getElementById('addIngModal').classList.remove('open');
     renderIngredients();
+    renderInventory();
+    if (cb) cb(newId); else renderLinkBox();
   });
 
   // Profile modal
