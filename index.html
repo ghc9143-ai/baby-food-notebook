@@ -639,6 +639,10 @@
   .brand-badge { background: #FDBD9B !important; overflow: hidden; width: 58px !important; height: 58px !important; border-radius: 18px !important; }
   .brand h1.logo { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 1.6rem; letter-spacing: 0.02em; line-height: 1.1; }
   .logo-a { color: var(--accent); }
+  .brand { gap: 9px; }
+  .brand > div:last-child { min-width: 0; }
+  #hdrSub { font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
+  #btnProfile { padding: 6px 10px; font-size: 0.78rem; }
   .logo-b { color: var(--orange-ink); display: inline-block; transform: rotate(-3deg) translateY(-1px); margin-left: 1px; }
   #shopSearch iframe { width: 100%; border: 0; display: block; }
   .shop-strip { margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
@@ -1202,7 +1206,7 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     const prof = getProfile();
     const info = calcMonths(prof.birthDate);
     if (info) {
-      document.getElementById('hdrSub').textContent = `${prof.name || '우리 아기'} · 생후 ${info.days}일 (${info.months}개월) · ${info.stage} 이유식`;
+      document.getElementById('hdrSub').textContent = `${prof.name || '우리 아기'} · ${info.months}개월 (${info.days}일) · ${info.stage}`;
       document.getElementById('stageHint').textContent = `${info.stage} 권장`;
     } else {
       document.getElementById('hdrSub').textContent = '아기 정보를 입력해 주세요';
