@@ -116,6 +116,7 @@
 
   /* Tabs */
   .tabs {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 3px;
@@ -137,14 +138,25 @@
     white-space: nowrap;
     text-align: center;
   }
-  .tab.active {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: var(--shadow);
+  .tab { position: relative; z-index: 1; transition: color .25s; }
+  .tab.active { color: var(--text); }
+  .tab-indicator {
+    position: absolute; top: 4px; bottom: 4px; left: 4px; width: 0;
+    background: var(--surface); border-radius: 10px; box-shadow: var(--shadow);
+    transition: transform .28s cubic-bezier(.4,0,.2,1), width .28s cubic-bezier(.4,0,.2,1);
+    z-index: 0; pointer-events: none;
   }
 
   .panel { display: none; }
   .panel.active { display: block; }
+  .panel.slide-from-right { animation: slideFromRight .28s cubic-bezier(.4,0,.2,1); }
+  .panel.slide-from-left { animation: slideFromLeft .28s cubic-bezier(.4,0,.2,1); }
+  @keyframes slideFromRight { from { transform: translateX(42px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes slideFromLeft { from { transform: translateX(-42px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .panel.slide-from-right, .panel.slide-from-left { animation: none; }
+    .tab-indicator { transition: none; }
+  }
 
   .card {
     background: var(--surface);
@@ -697,6 +709,7 @@
     <button class="tab" data-tab="inv">재고관리</button>
     <button class="tab" data-tab="ing">알레르기</button>
     <button class="tab" data-tab="calc">물양계산</button>
+    <span class="tab-indicator" aria-hidden="true"></span>
   </nav>
 
   <!-- 1. 식단 캘린더 + 일일 기록 -->
@@ -954,7 +967,8 @@
   </div>
 
   <footer class="app-footer">
-    오늘맘마는 이유식 기록을 돕는 참고용 도구이며, 의료 조언을 대신하지 않아요.<br>
+    오늘맘마는 이유식 기록을 돕는 참고용 도구이며,<br>
+    의료 조언을 대신하지 않아요.<br>
     <button type="button" id="btnOpenNotice">이용 안내 · 주의사항 보기</button>
   </footer>
 </div>
@@ -981,6 +995,7 @@
       <details>
         <summary>🍚 식단·달력</summary>
         <ul>
+          <li>위쪽 탭을 누르거나, 화면을 <b>좌우로 밀어서</b> 다른 탭으로 넘어갈 수 있어요.</li>
           <li>달력에서 날짜를 누르고, 아래 <b>한 끼 기록 추가</b>에서 끼니·먹은 양·반응을 적어 저장해요.</li>
           <li><b>재료 고르기</b>로 들어간 재료를 고르면 메뉴 이름이 자동으로 적혀요. 목록에 없는 재료는 <b>+ 목록에 없는 재료 새로 등록</b>으로 추가해요.</li>
           <li>저장하면 <b>알레르기</b> 상태가 바뀌고, 고른 재료의 냉동 큐브가 <b>재고</b>에서 1개씩 빠져요. 빠질 큐브 개수는 저장 전에 바꿀 수 있어요.</li>
@@ -1314,15 +1329,67 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     }
   }
 
-  // Tabs
-  document.querySelectorAll('.tab').forEach(btn => {
+  // Tabs (슬라이드 전환 + 좌우 스와이프)
+  const tabBtns = Array.from(document.querySelectorAll('.tab'));
+  const tabIndicator = document.querySelector('.tab-indicator');
+  function moveTabIndicator() {
+    const act = document.querySelector('.tab.active');
+    if (!act || !tabIndicator) return;
+    tabIndicator.style.width = act.offsetWidth + 'px';
+    tabIndicator.style.transform = 'translateX(' + (act.offsetLeft - 4) + 'px)';
+  }
+  tabBtns.forEach((btn, i) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      const prev = tabBtns.findIndex(b => b.classList.contains('active'));
+      tabBtns.forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active', 'slide-from-right', 'slide-from-left'));
       btn.classList.add('active');
-      document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      const panel = document.getElementById('panel-' + btn.dataset.tab);
+      panel.classList.add('active');
+      if (prev !== -1 && prev !== i) {
+        void panel.offsetWidth;
+        panel.classList.add(i > prev ? 'slide-from-right' : 'slide-from-left');
+      }
+      moveTabIndicator();
     });
   });
+  document.querySelectorAll('.panel').forEach(p => p.addEventListener('animationend', () => p.classList.remove('slide-from-right', 'slide-from-left')));
+  window.addEventListener('resize', moveTabIndicator);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveTabIndicator);
+  moveTabIndicator();
+
+  (function () {
+    let sx = 0, sy = 0, st = 0, tracking = false;
+    const scrollsX = el => {
+      for (; el && el !== document.body; el = el.parentElement) {
+        const ox = getComputedStyle(el).overflowX;
+        if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 2) return true;
+      }
+      return false;
+    };
+    document.addEventListener('touchstart', e => {
+      tracking = false;
+      if (e.touches.length !== 1) return;
+      const t = e.target;
+      if (!t.closest || !t.closest('.panel')) return;
+      if (t.closest('input, textarea, select, iframe, [contenteditable], .modal-bg')) return;
+      if (document.querySelector('.modal-bg.open') || scrollsX(t)) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); tracking = true;
+    }, { passive: true });
+    document.addEventListener('touchend', e => {
+      if (!tracking) return;
+      tracking = false;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - st > 800) return;
+      const cur = tabBtns.findIndex(b => b.classList.contains('active'));
+      const next = cur + (dx < 0 ? 1 : -1);
+      if (next < 0 || next >= tabBtns.length) return;
+      tabBtns[next].click();
+      const nav = document.querySelector('.tabs');
+      const top = nav.getBoundingClientRect().top + window.scrollY - 8;
+      if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
+    }, { passive: true });
+  })();
 
   // 1. Calendar + Daily Log
   let selectedDate = todayStr(0);
@@ -2944,6 +3011,22 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
   document.getElementById('btnGuideClose').addEventListener('click', closeGuide);
   document.getElementById('btnGuideX').addEventListener('click', closeGuide);
   document.getElementById('guideModal').addEventListener('click', e => { if (e.target.id === 'guideModal') closeGuide(); });
+
+  // 옛 주소(github.io)에서 "기록 가지고 새 주소로 가기"로 넘어온 기록 받기
+  (async function receiveMovedRecords() {
+    const m = location.hash.match(/^#move=(gz|raw)\.([A-Za-z0-9_-]+)$/);
+    if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      const bin = Uint8Array.from(atob(m[2].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      const text = m[1] === 'gz'
+        ? await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+        : new TextDecoder().decode(bin);
+      importBackup(text);
+    } catch {
+      showToast('옮겨 온 기록을 읽지 못했어요. 옛 주소에서 백업 파일을 저장한 뒤 아기 설정 > 불러오기로 넣어 주세요.', true, 7000);
+    }
+  })();
 
   // Initial read-only render
   renderHeader();
