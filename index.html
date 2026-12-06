@@ -642,7 +642,19 @@
   .brand { gap: 10px; }
   .brand > div:last-child { min-width: 0; }
   #hdrSub { margin-top: 2px !important; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
-  #btnProfile { padding: 6px 10px; font-size: 0.78rem; }
+  .hdr-btns { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+  #btnProfile, #btnGuide { padding: 5px 10px; font-size: 0.76rem; text-align: center; }
+  #btnGuide { background: var(--orange-soft); border-color: transparent; color: var(--orange-ink); }
+  .guide-modal { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .guide details { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; background: var(--bg); }
+  .guide summary { cursor: pointer; padding: 11px 12px; font-weight: 800; font-size: 0.92rem; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .guide summary::-webkit-details-marker { display: none; }
+  .guide summary::after { content: '＋'; color: var(--text-muted); font-weight: 400; }
+  .guide details[open] summary::after { content: '－'; }
+  .guide ol, .guide ul { margin: 0; padding: 0 14px 10px 30px; font-size: 0.84rem; line-height: 1.55; }
+  .guide li { margin-bottom: 5px; }
+  .guide-note { margin: 0 12px 12px; padding: 8px 10px; border-radius: 10px; background: var(--amber-soft); font-size: 0.8rem; line-height: 1.5; }
   .logo-b { color: var(--orange-ink); display: inline-block; transform: rotate(-3deg) translateY(-1px); margin-left: 1px; }
   #shopSearch iframe { width: 100%; border: 0; display: block; }
   .shop-strip { margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
@@ -666,7 +678,10 @@
         <p id="hdrSub">아기 정보를 입력해 주세요</p>
       </div>
     </div>
-    <button class="pill-btn" id="btnProfile">아기 설정</button>
+    <div class="hdr-btns">
+      <button class="pill-btn" id="btnGuide">사용법</button>
+      <button class="pill-btn" id="btnProfile">아기 설정</button>
+    </div>
   </header>
 
   <!-- 쿠팡 검색창 (모든 탭 위): SHOP.searchWidget이 있을 때만 보여요 -->
@@ -942,6 +957,90 @@
     오늘맘마는 이유식 기록을 돕는 참고용 도구이며, 의료 조언을 대신하지 않아요.<br>
     <button type="button" id="btnOpenNotice">이용 안내 · 주의사항 보기</button>
   </footer>
+</div>
+
+<!-- 사용법 모달 -->
+<div class="modal-bg" id="guideModal">
+  <div class="modal guide-modal">
+    <div class="guide-head">
+      <h3 style="margin:0;">📖 오늘맘마 사용법</h3>
+      <button type="button" class="icon-btn" id="btnGuideX" aria-label="닫기">✕</button>
+    </div>
+    <p class="sub" style="margin:4px 0 10px;">궁금한 항목을 누르면 펼쳐져요.</p>
+    <div class="guide">
+      <details open>
+        <summary>📱 홈 화면에 설치하기</summary>
+        <ol>
+          <li><b>카카오톡에서 열었다면</b> 먼저 일반 브라우저로 열어 주세요. 화면 아래나 위의 메뉴(⋮ 또는 …)에서 <b>다른 브라우저로 열기</b>를 누르세요. 아이폰은 <b>Safari로 열기</b>예요.</li>
+          <li>위쪽 <b>아기 설정</b>에서 아기 이름과 생일을 저장하세요.</li>
+          <li>바로 아래 <b>홈 화면에 추가하기</b> 버튼을 누르세요.</li>
+          <li>버튼이 안 되면 직접 추가해요.<br>· 아이폰: 사파리 아래쪽 <b>공유 버튼</b> → <b>홈 화면에 추가</b><br>· 안드로이드: 브라우저 메뉴(⋮) → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b></li>
+        </ol>
+        <p class="guide-note">아이폰은 홈 화면 앱과 사파리가 기록을 따로 저장해요. 사파리에서 쓰던 기록이 있다면 사파리에서 <b>백업 파일 저장</b> → 홈 화면 앱에서 <b>백업 불러오기</b>로 옮겨 주세요.</p>
+      </details>
+      <details>
+        <summary>🍚 식단·달력</summary>
+        <ul>
+          <li>달력에서 날짜를 누르고, 아래 <b>한 끼 기록 추가</b>에서 끼니·먹은 양·반응을 적어 저장해요.</li>
+          <li><b>재료 고르기</b>로 들어간 재료를 고르면 메뉴 이름이 자동으로 적혀요. 목록에 없는 재료는 <b>+ 목록에 없는 재료 새로 등록</b>으로 추가해요.</li>
+          <li>저장하면 <b>알레르기</b> 상태가 바뀌고, 고른 재료의 냉동 큐브가 <b>재고</b>에서 1개씩 빠져요. 빠질 큐브 개수는 저장 전에 바꿀 수 있어요.</li>
+          <li>먹은 양을 숫자(g)로 적으면 달력에 하루 합계가 보여요.</li>
+          <li>기록 옆 <b>수정</b>으로 고치면 알레르기 상태와 재고도 고친 대로 다시 맞춰져요. <b>삭제</b>하면 빠졌던 큐브가 돌아와요.</li>
+          <li><b>식단 미리 짜기:</b> 메뉴를 정하고 <b>📝 계획으로 저장</b>을 누르면 달력에 📝로 표시돼요. 먹인 뒤 계획 옆 <b>먹었어요</b>를 누르고 양과 반응만 적어 저장하면 기록이 돼요.</li>
+          <li><b>이번 주 식단 계획</b>에서 남은 계획에 필요한 큐브 수를 냉동실 재고와 비교해 볼 수 있어요.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>📗 레시피</summary>
+        <ul>
+          <li>단계(큐브·베이스, 초기, 중기, 후기, 완료기, 간식)를 고르거나 재료 이름으로 검색해요.</li>
+          <li>레시피를 누르면 재료와 조리 순서가 나와요. <b>오늘 식단에 넣기</b>를 누르면 기록 칸에 바로 들어가요.</li>
+          <li>베이스 죽 레시피는 냄비 기준이에요. 우리 아기 양과 끼니 수에 맞추려면 <b>물양계산</b> 탭을 쓰세요.</li>
+          <li>토핑 이유식에는 밥솥·두유제조기로 한 번에 끓이는 팁도 붙어 있어요.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>🧊 재고관리</summary>
+        <ul>
+          <li>만든 큐브를 재료, 이름, 개수, 만든 날과 함께 등록해요.</li>
+          <li>식단을 저장하면 쓴 큐브가 자동으로 빠지고, <b>+ / −</b>로 직접 고칠 수도 있어요.</li>
+          <li>만든 지 2주가 넘었거나 2개 이하로 남은 큐브는 따로 표시되니 먼저 쓰거나 새로 만들어 주세요.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>🏅 알레르기</summary>
+        <ul>
+          <li>재료마다 <b>미도전 → 도전중 → 안전 통과</b>, 또는 <b>알레르기 주의</b>로 표시돼요.</li>
+          <li>반응 없이 먹은 날이 서로 다른 <b>3일</b>이 되면 안전 통과로 바뀌어요.</li>
+          <li>반응이 있었다고 기록하면 <b>그날 처음 먹인 재료</b>에만 주의 표시가 붙어요. 전에 먹어 본 재료는 그대로예요.</li>
+          <li>재료를 누르면 상태와 메모를 직접 고칠 수 있어요. <b>+ 직접 추가</b>로 새 재료를 넣을 수 있어요.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>💧 물양계산</summary>
+        <ul>
+          <li>단계(배죽), 한 끼 양, 끼니 수, 조리 도구(냄비·밥솥·두유제조기)를 고르면 필요한 쌀과 물 양을 함께 계산해 줘요.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>💾 백업 · 불러오기</summary>
+        <ul>
+          <li>기록은 이 폰의 브라우저 안에만 저장돼요. 브라우저 기록을 지우거나 폰을 바꾸면 사라질 수 있어요.</li>
+          <li><b>아기 설정 → 백업 파일 저장</b>으로 가끔 파일을 저장해 두세요. 카톡 나에게 보내기나 클라우드에 올려 두면 안전해요.</li>
+          <li>새 폰이나 홈 화면 앱에서는 <b>백업 불러오기</b>로 그 파일을 고르면 돼요.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>⚠️ 주의사항</summary>
+        <ul>
+          <li>오늘맘마는 기록을 돕는 참고용 도구이며 의료 조언을 대신하지 않아요.</li>
+          <li>새 재료는 한 번에 한 가지씩, 지켜볼 수 있는 낮 시간에 조금씩 시작하세요.</li>
+          <li>숨쉬기 힘들어하거나 입술·얼굴이 부으면 <b>바로 119</b>에 연락하세요.</li>
+        </ul>
+      </details>
+    </div>
+    <button type="button" class="btn-primary" style="width:100%; margin-top:12px;" id="btnGuideClose">닫기</button>
+  </div>
 </div>
 
 <!-- 이용 안내 · 주의사항 모달 -->
@@ -2837,6 +2936,14 @@ window.RECIPES = [{"id": "r1", "stage": "큐브·베이스", "title": "초기 �
     }
   }
   new MutationObserver(syncModalLock).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+
+  // 사용법
+  const openGuide = () => { document.getElementById('guideModal').classList.add('open'); syncModalLock(); document.querySelector('#guideModal .modal').scrollTop = 0; };
+  const closeGuide = () => { document.getElementById('guideModal').classList.remove('open'); syncModalLock(); };
+  document.getElementById('btnGuide').addEventListener('click', openGuide);
+  document.getElementById('btnGuideClose').addEventListener('click', closeGuide);
+  document.getElementById('btnGuideX').addEventListener('click', closeGuide);
+  document.getElementById('guideModal').addEventListener('click', e => { if (e.target.id === 'guideModal') closeGuide(); });
 
   // Initial read-only render
   renderHeader();
